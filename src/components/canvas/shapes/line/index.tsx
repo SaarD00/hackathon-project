@@ -1,16 +1,18 @@
+import { strokeDashArrayFor } from "@/lib/color";
 import { LineShape } from "@/redux/slice/shapes";
 
 export const Line = ({ shape }: { shape: LineShape }) => {
   const { startX, startY, endX, endY } = shape;
-  
-  // Calculate bounding box for the SVG
-  const minX = Math.min(startX, endX) - 5;
-  const minY = Math.min(startY, endY) - 5;
-  const maxX = Math.max(startX, endX) + 5;
-  const maxY = Math.max(startY, endY) + 5;
+  const pad = Math.max(5, shape.strokeWidth + 3);
+
+  const minX = Math.min(startX, endX) - pad;
+  const minY = Math.min(startY, endY) - pad;
+  const maxX = Math.max(startX, endX) + pad;
+  const maxY = Math.max(startY, endY) + pad;
   const width = maxX - minX;
   const height = maxY - minY;
-  
+  const dash = strokeDashArrayFor(shape.strokeStyle, shape.strokeWidth);
+
   return (
     <svg
       className="absolute pointer-events-none z-10"
@@ -19,8 +21,10 @@ export const Line = ({ shape }: { shape: LineShape }) => {
         top: minY,
         width,
         height,
+        opacity: shape.opacity ?? 1,
       }}
-      aria-hidden>
+      aria-hidden
+    >
       <line
         x1={startX - minX}
         y1={startY - minY}
@@ -28,6 +32,7 @@ export const Line = ({ shape }: { shape: LineShape }) => {
         y2={endY - minY}
         stroke={shape.stroke}
         strokeWidth={shape.strokeWidth}
+        strokeDasharray={dash}
         strokeLinecap="round"
       />
     </svg>

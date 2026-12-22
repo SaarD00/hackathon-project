@@ -1,6 +1,6 @@
+import { strokeDashArrayFor } from "@/lib/color";
 import { ArrowShape } from "@/redux/slice/shapes";
 
-// Calculate arrow direction and create arrow head points
 const calculateArrowHead = (
   startX: number,
   startY: number,
@@ -21,15 +21,16 @@ const calculateArrowHead = (
 
 export const Arrow = ({ shape }: { shape: ArrowShape }) => {
   const { startX, startY, endX, endY } = shape;
-  const arrowHead = calculateArrowHead(startX, startY, endX, endY, 12);
+  const headSize = Math.max(10, shape.strokeWidth * 3.5);
+  const arrowHead = calculateArrowHead(startX, startY, endX, endY, headSize);
 
-  // Calculate bounding box for the SVG
-  const minX = Math.min(startX, endX, arrowHead.x1, arrowHead.x2) - 5;
-  const minY = Math.min(startY, endY, arrowHead.y1, arrowHead.y2) - 5;
-  const maxX = Math.max(startX, endX, arrowHead.x1, arrowHead.x2) + 5;
-  const maxY = Math.max(startY, endY, arrowHead.y1, arrowHead.y2) + 5;
+  const minX = Math.min(startX, endX, arrowHead.x1, arrowHead.x2) - 6;
+  const minY = Math.min(startY, endY, arrowHead.y1, arrowHead.y2) - 6;
+  const maxX = Math.max(startX, endX, arrowHead.x1, arrowHead.x2) + 6;
+  const maxY = Math.max(startY, endY, arrowHead.y1, arrowHead.y2) + 6;
   const width = maxX - minX;
   const height = maxY - minY;
+  const dash = strokeDashArrayFor(shape.strokeStyle, shape.strokeWidth);
 
   return (
     <svg
@@ -39,8 +40,10 @@ export const Arrow = ({ shape }: { shape: ArrowShape }) => {
         top: minY,
         width,
         height,
+        opacity: shape.opacity ?? 1,
       }}
-      aria-hidden>
+      aria-hidden
+    >
       <line
         x1={startX - minX}
         y1={startY - minY}
@@ -48,6 +51,7 @@ export const Arrow = ({ shape }: { shape: ArrowShape }) => {
         y2={endY - minY}
         stroke={shape.stroke}
         strokeWidth={shape.strokeWidth}
+        strokeDasharray={dash}
         strokeLinecap="round"
       />
       <polygon

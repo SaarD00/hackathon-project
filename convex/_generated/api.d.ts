@@ -13,7 +13,9 @@ import type {
   FilterApi,
   FunctionReference,
 } from "convex/server";
+import type * as aiTelemetry from "../aiTelemetry.js";
 import type * as auth from "../auth.js";
+import type * as chat from "../chat.js";
 import type * as http from "../http.js";
 import type * as inspiration from "../inspiration.js";
 import type * as moodboard from "../moodboard.js";
@@ -30,7 +32,9 @@ import type * as user from "../user.js";
  * ```
  */
 declare const fullApi: ApiFromModules<{
+  aiTelemetry: typeof aiTelemetry;
   auth: typeof auth;
+  chat: typeof chat;
   http: typeof http;
   inspiration: typeof inspiration;
   moodboard: typeof moodboard;

@@ -92,7 +92,7 @@ Viewport: 1920x1080 desktop.`;
     }
 
     const result = streamText({
-      model: google("gemini-3-flash-preview"),
+      model: google("gemini-3.8-flash"),
       providerOptions: {
         google: {
           reasoningEffort: 'low',
@@ -125,23 +125,71 @@ Viewport: 1920x1080 desktop.`;
       },
     });
 
+    const iterator = result.fullStream[Symbol.asyncIterator]();
+    let firstTextChunk = "";
+
+    // Pull ahead until we get the first text chunk or detect an upstream error
+    // so HTTP 403/429/500 errors return proper JSON error codes instead of an empty 200 stream.
+    while (true) {
+      const next = await iterator.next();
+      if (next.done) break;
+      const part = next.value as { type?: string; text?: string; textDelta?: string; error?: unknown };
+      if (part.type === "error") {
+        const rawErr = part.error as { statusCode?: number; status?: number; message?: string; data?: { error?: { message?: string; status?: string } } } | undefined;
+        const statusCode = rawErr?.statusCode ?? rawErr?.status ?? 500;
+        const detail =
+          rawErr?.data?.error?.message ||
+          rawErr?.message ||
+          String(part.error ?? "Gemini stream error");
+        return NextResponse.json(
+          {
+            error: "Failed to gen ui",
+            details: detail,
+            status: rawErr?.data?.error?.status,
+          },
+          { status: statusCode >= 400 && statusCode < 600 ? statusCode : 500 }
+        );
+      }
+      if (part.type === "text-delta") {
+        const chunkText = part.text ?? part.textDelta ?? "";
+        if (chunkText.length > 0) {
+          firstTextChunk = chunkText;
+          break;
+        }
+      }
+    }
+
+    if (!firstTextChunk) {
+      return NextResponse.json(
+        {
+          error: "Failed to gen ui",
+          details: "Model returned an empty response. Check your Gemini API key permissions and quota.",
+        },
+        { status: 502 }
+      );
+    }
+
     const stream = new ReadableStream({
       async start(controller) {
-        let totalChunks = 0;
-        let totalLength = 0;
-        let accumulatedContent = '';
-
-        // Instantiate encoder once outside the loop for better performance
         const encoder = new TextEncoder();
 
         try {
-          for await (const chunk of result.textStream) {
-            totalChunks++;
-            totalLength += chunk.length;
-            accumulatedContent += chunk;
+          controller.enqueue(encoder.encode(firstTextChunk));
 
-            // Stream the HTML markup text
-            controller.enqueue(encoder.encode(chunk));
+          while (true) {
+            const next = await iterator.next();
+            if (next.done) break;
+            const part = next.value as { type?: string; text?: string; textDelta?: string; error?: unknown };
+            if (part.type === "error") {
+              controller.error(part.error instanceof Error ? part.error : new Error(String(part.error)));
+              return;
+            }
+            if (part.type === "text-delta") {
+              const chunkText = part.text ?? part.textDelta ?? "";
+              if (chunkText.length > 0) {
+                controller.enqueue(encoder.encode(chunkText));
+              }
+            }
           }
 
           controller.close();

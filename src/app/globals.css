@@ -128,3 +128,70 @@
     @apply font-sans;
   }
 }
+
+/* Drawply AI Companion & Chat History animations */
+@keyframes dp-ai-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes dp-ai-blink {
+  0%, 44%, 48%, 94%, 98%, 100% {
+    transform: scaleY(1);
+  }
+  46%, 96% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes dp-ai-breathe {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes dp-chat-enter {
+  0% {
+    opacity: 0;
+    transform: translateX(18px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.dp-ai-float {
+  animation: dp-ai-float 4.2s ease-in-out infinite;
+}
+
+.dp-ai-blink {
+  animation: dp-ai-blink 5.4s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.dp-ai-breathe {
+  animation: dp-ai-breathe 3.6s ease-in-out infinite;
+}
+
+.dp-chat-enter {
+  animation: dp-chat-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-ai-float,
+  .dp-ai-blink,
+  .dp-ai-breathe,
+  .dp-chat-enter {
+    animation: none;
+  }
+}

@@ -19,11 +19,17 @@ export type Tool =
   | "text"
   | "eraser";
 
+export type StrokeStyle = "solid" | "dashed" | "dotted";
+
 export interface BaseShape {
   id: string;
   stroke: string;
   strokeWidth: number;
   fill?: string | null;
+  fillOpacity?: number;
+  opacity?: number;
+  strokeStyle?: StrokeStyle;
+  borderRadius?: number;
 }
 export interface FrameShape extends BaseShape {
   type: "frame";
@@ -79,6 +85,8 @@ export interface TextShape extends BaseShape {
   lineHeight: number;
   letterSpacing: number;
   textTransform: "none" | "uppercase" | "lowercase" | "capitalize";
+  background?: string | null;
+  backgroundOpacity?: number;
 }
 
 export interface GeneratedUIShape extends BaseShape {
@@ -128,7 +136,7 @@ const initialState: ShapesState = {
   lastSavedShapes: shapesAdapter.getInitialState(),
 };
 
-const DEFAULTS = { stroke: "#ffff", strokeWidth: 2 as const };
+const DEFAULTS = { stroke: "#ffffff", strokeWidth: 2 as const };
 
 const makeFrame = (p: {
   x: number;
@@ -372,6 +380,18 @@ const shapesSlice = createSlice({
       shapesAdapter.updateOne(state.shapes, { id, changes: patch });
     },
 
+    updateShapes(
+      state,
+      action: PayloadAction<{ ids: string[]; patch: Partial<Shape> }>
+    ) {
+      const { ids, patch } = action.payload;
+      if (ids.length === 0) return;
+      shapesAdapter.updateMany(
+        state.shapes,
+        ids.map((id) => ({ id, changes: patch }))
+      );
+    },
+
     removeShape(state, action: PayloadAction<string>) {
       const id = action.payload;
       const shape = state.shapes.entities[id];
@@ -468,6 +488,7 @@ export const {
   addText,
   addGeneratedUI,
   updateShape,
+  updateShapes,
   removeShape,
   clearAll,
   selectShape,

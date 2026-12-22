@@ -62,7 +62,55 @@ const schema = defineSchema({
   project_counters: defineTable({
     userId: v.id("users"),
     nextProjectNumber: v.number()
-  }).index('by_userId', ["userId"])
+  }).index('by_userId', ["userId"]),
+
+  chat_messages: defineTable({
+    projectId: v.id("projects"),
+    userId: v.id("users"),
+    role: v.union(v.literal("user"), v.literal("assistant")),
+    content: v.string(),
+    timestamp: v.number(),
+    model: v.optional(v.union(v.literal("3.1 Pro"), v.literal("3 Flash"))),
+    shapeId: v.optional(v.string()),
+    shapeLabel: v.optional(v.string()),
+    status: v.optional(
+      v.union(v.literal("pending"), v.literal("done"), v.literal("error"))
+    ),
+  })
+    .index("by_projectId", ["projectId"])
+    .index("by_projectId_timestamp", ["projectId", "timestamp"]),
+
+  aiGenerations: defineTable({
+    projectId: v.optional(v.id("projects")),
+    userId: v.optional(v.id("users")),
+    model: v.string(),
+    stage: v.string(),
+    mode: v.string(),
+    routeReason: v.string(),
+    inputTokens: v.number(),
+    outputTokens: v.number(),
+    thinkingTokens: v.number(),
+    cachedTokens: v.number(),
+    latencyMs: v.number(),
+    validationPassed: v.boolean(),
+    escalated: v.boolean(),
+    status: v.string(),
+    refunded: v.boolean(),
+    simulatedCostUsd: v.number(),
+    simulatedCredits: v.number(),
+    billingEnabled: v.boolean(),
+    interactionId: v.optional(v.string()),
+    errorCode: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_projectId", ["projectId"]),
+
+  aiRateLimits: defineTable({
+    bucketKey: v.string(),
+    count: v.number(),
+    expiresAt: v.number(),
+  }).index("by_bucketKey", ["bucketKey"]),
 
 });
  

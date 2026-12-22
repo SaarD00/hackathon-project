@@ -6,6 +6,7 @@ import { MoodBoardImage } from '@/hooks/use-styles'
 import { StyleGuide } from '@/redux/api/style-guide'
 import ToolBar from '@/components/canvas/toolbar'
 import PromptWindow from '@/components/canvas/prompt-window'
+import ChatHistory from '@/components/canvas/chat-history'
 import React from 'react'
 
 interface CanvasProps {
@@ -42,6 +43,7 @@ const Page = async ({ searchParams }: CanvasProps) => {
         <ProjectProvider initialProject={projects}>
             <InfiniteCanvas />
             <ToolBar colorGuide={colorGuide} typoGraphyGuide={typoGraphyGuide} guideImages={guideImages} />
+            <ChatHistory />
             <PromptWindow />
         </ProjectProvider>
     )

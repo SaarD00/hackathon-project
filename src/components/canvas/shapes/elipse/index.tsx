@@ -1,8 +1,9 @@
+import { applyColorOpacity } from "@/lib/color";
 import { EllipseShape } from "@/redux/slice/shapes";
 
 export const Elipse = ({ shape }: { shape: EllipseShape }) => (
   <div
-    className="absolute border-solid pointer-events-none"
+    className="absolute pointer-events-none"
     style={{
       left: shape.x,
       top: shape.y,
@@ -10,8 +11,10 @@ export const Elipse = ({ shape }: { shape: EllipseShape }) => (
       height: shape.h,
       borderColor: shape.stroke,
       borderWidth: shape.strokeWidth,
-      backgroundColor: shape.fill ?? "transparent",
+      borderStyle: shape.strokeStyle ?? "solid",
+      backgroundColor: applyColorOpacity(shape.fill, shape.fillOpacity ?? 1),
       borderRadius: "50%",
+      opacity: shape.opacity ?? 1,
     }}
   />
 );
