@@ -1,3 +1,4 @@
+import { applyColorOpacity } from "@/lib/color";
 import { TextShape } from "@/redux/slice/shapes";
 import { useDispatch } from "react-redux";
 import { updateShape, removeShape } from "@/redux/slice/shapes";
@@ -80,6 +81,11 @@ export const Text = ({ shape }: { shape: TextShape }) => {
           letterSpacing: shape.letterSpacing,
           textTransform: shape.textTransform,
           color: shape.fill || "#ffffff",
+          backgroundColor: shape.background
+            ? applyColorOpacity(shape.background, shape.backgroundOpacity ?? 1)
+            : "transparent",
+          borderRadius: `${shape.borderRadius ?? 4}px`,
+          opacity: shape.opacity ?? 1,
           minWidth: "100px",
           whiteSpace: "nowrap",
         }}
@@ -109,6 +115,15 @@ export const Text = ({ shape }: { shape: TextShape }) => {
         letterSpacing: shape.letterSpacing,
         textTransform: shape.textTransform,
         color: shape.fill || "#ffffff",
+        backgroundColor: shape.background
+          ? applyColorOpacity(shape.background, shape.backgroundOpacity ?? 1)
+          : "transparent",
+        borderRadius: `${shape.borderRadius ?? 4}px`,
+        border:
+          shape.stroke && shape.stroke !== "transparent" && shape.strokeWidth > 0 && shape.background
+            ? `${shape.strokeWidth}px ${shape.strokeStyle ?? "solid"} ${shape.stroke}`
+            : undefined,
+        opacity: shape.opacity ?? 1,
         userSelect: "none",
         whiteSpace: "nowrap", // Prevent line breaks
       }}

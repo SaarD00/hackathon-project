@@ -11,6 +11,7 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  serverExternalPackages: ['typescript'],
   
   // Your ngrok tunnel configuration
   allowedDevOrigins: ['coroner-germless-stoning.ngrok-free.dev'],

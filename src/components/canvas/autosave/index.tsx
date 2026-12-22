@@ -3,11 +3,12 @@
 
 import { useAutosaveProjectMutation } from '@/redux/api/project'
 import { useAppSelector } from '@/redux/store'
-import { AlertCircle, CheckCircle, Cloud, CloudAlert, CloudCheck, CloudRain, Loader2 } from 'lucide-react'
+import { CloudAlert, CloudCheck, CloudRain, Loader2 } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
-const AutoSave = () => {
+const AutoSave = ({ compact = false }: { compact?: boolean }) => {
     const [saveStatus, setSaveStatus] = useState<
         'idle' | 'saving' | 'saved' | 'error'
     >('idle')
@@ -26,12 +27,76 @@ const AutoSave = () => {
     const lastSavedRef = useRef<string>('')
 
     const isReady = Boolean(projectId && user?.id)
-    const booleanIsReady = useRef
+
+    // Strip undo/redo stacks (past, future, lastSavedShapes) before comparing or saving.
+    // Sending up to 50 full snapshots blows past Inngest's 256 KB event limit and Convex's 1 MB doc limit.
+    const buildSavePayload = useCallback(() => ({
+        shapes: shapesState.shapes,
+        tool: shapesState.tool,
+        selected: shapesState.selected,
+        frameCounter: shapesState.frameCounter,
+    }), [shapesState.shapes, shapesState.tool, shapesState.selected, shapesState.frameCounter])
+
+    const performSave = useCallback(async (isManual = false) => {
+        if (!isReady || !projectId || !user?.id) return
+
+        const shapesPayload = buildSavePayload()
+        const stateString = JSON.stringify({
+            shapes: shapesPayload,
+            viewport: viewportState,
+        })
+
+        if (!isManual && stateString === lastSavedRef.current) return
+
+        if (debounceRef.current) {
+            clearTimeout(debounceRef.current)
+            debounceRef.current = null
+        }
+
+        lastSavedRef.current = stateString
+        if (abortRef.current) abortRef.current.abort()
+        abortRef.current = new AbortController()
+        setSaveStatus('saving')
+
+        if (isManual) {
+            toast.loading('Saving project...', { id: 'manual-save' })
+        }
+
+        try {
+            await autosaveProject({
+                projectId,
+                // @ts-expect-error existing RTK Query mutation typing expects data wrapper
+                userId: user.id,
+                shapesData: shapesPayload,
+                viewportData: {
+                    scale: viewportState.scale,
+                    translate: viewportState.translate,
+                },
+            }).unwrap()
+
+            setSaveStatus('saved')
+            if (isManual) {
+                toast.success('Project saved', { id: 'manual-save' })
+            }
+            setTimeout(() => setSaveStatus('idle'), 2000)
+        } catch (err) {
+            if ((err as Error).name === 'AbortError') return
+            setSaveStatus('error')
+            if (isManual) {
+                const detail =
+                    (err as { data?: { error?: string }; message?: string })?.data?.error ||
+                    (err as Error)?.message ||
+                    'Unknown error'
+                toast.error(`Failed to save project: ${detail}`, { id: 'manual-save' })
+            }
+            setTimeout(() => setSaveStatus('idle'), 3000)
+        }
+    }, [isReady, projectId, user?.id, buildSavePayload, viewportState, autosaveProject])
 
     useEffect(() => {
         if (!isReady) return
         const stateString = JSON.stringify({
-            shapes: shapesState,
+            shapes: buildSavePayload(),
             viewport: viewportState,
         })
 
@@ -39,49 +104,67 @@ const AutoSave = () => {
 
         if (debounceRef.current) clearTimeout(debounceRef.current)
 
-        debounceRef.current = setTimeout(async () => {
-            lastSavedRef.current = stateString
-            if (abortRef.current) abortRef.current.abort()
-            abortRef.current = new AbortController()
-            setSaveStatus('saving')
-
-            try {
-                await autosaveProject({
-                    // @ts-ignore
-                    projectId: projectId as String,
-                    userId: user?.id as String,
-                    shapesData: shapesState,
-                    viewportData: {
-                        scale: viewportState.scale,
-                        translate: viewportState.translate,
-                    }
-                }).unwrap()
-                setSaveStatus("saved")
-                setTimeout(() => setSaveStatus("idle"), 2000)
-
-            } catch (err) {
-                if ((err as Error).name === "AbortError") return
-                setSaveStatus("error")
-                setTimeout(() => setSaveStatus("idle"), 3000)
-
-            }
+        debounceRef.current = setTimeout(() => {
+            void performSave(false)
         }, 1000)
 
         return () => {
             if (debounceRef.current) clearTimeout(debounceRef.current)
         }
-    }, [isReady, shapesState, viewportState, projectId, user?.id, autosaveProject])
+    }, [isReady, buildSavePayload, viewportState, performSave])
 
+    // Manual save shortcut: Ctrl+S / Cmd+S
+    useEffect(() => {
+        if (!isReady) return
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                e.preventDefault()
+                void performSave(true)
+            }
+        }
+
+        window.addEventListener('keydown', handleKeyDown)
+        return () => window.removeEventListener('keydown', handleKeyDown)
+    }, [isReady, performSave])
 
     useEffect(() => {
-        if (abortRef.current) abortRef.current.abort()
-        if (debounceRef.current) clearTimeout(debounceRef.current)
+        return () => {
+            if (abortRef.current) abortRef.current.abort()
+            if (debounceRef.current) clearTimeout(debounceRef.current)
+        }
     }, [])
 
     if (!isReady) {
         return null
     }
 
+
+    if (compact) {
+        const isSavingNow = isSaving || saveStatus === 'saving'
+        const dotClass = isSavingNow
+            ? 'bg-[#C3C0FF] animate-pulse'
+            : saveStatus === 'error'
+                ? 'bg-[#FFB4AB]'
+                : 'bg-[#7BD0FF] shadow-[0_0_8px_rgba(123,208,255,0.7)]'
+        const title = isSavingNow
+            ? 'Saving...'
+            : saveStatus === 'error'
+                ? 'Sync error · Click or Ctrl+S to retry'
+                : 'Synced · Click or Ctrl+S to save'
+
+        return (
+            <button
+                type="button"
+                onClick={() => void performSave(true)}
+                title={title}
+                aria-label={title}
+                className="inline-flex items-center justify-center p-1 -m-1 rounded-full cursor-pointer shrink-0 hover:bg-white/[0.08] transition-colors"
+            >
+                <span className={`inline-flex h-2 w-2 rounded-full ${dotClass}`} />
+            </button>
+        )
+    }
 
     if (isSaving) {
         return (

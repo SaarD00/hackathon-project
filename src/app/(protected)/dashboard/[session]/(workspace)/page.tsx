@@ -20,10 +20,8 @@ const Page = async () => {
         )
     }
     return (
-        <ProjectsProvider initialProjects={projects} >
-            <div className='container scale-90 mx-auto max-w-6xl w-full py-20'>
-                <ProjectsList />
-            </div>
+        <ProjectsProvider initialProjects={projects}>
+            <ProjectsList />
         </ProjectsProvider>
     )
 }

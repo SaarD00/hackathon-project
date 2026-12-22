@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button'
 import { useAppSelector } from '@/redux/store'
 import { GeneratedUIShape } from '@/redux/slice/shapes'
+import { buildStandaloneHtmlDoc, isTsxContent } from '@/lib/export-html'
 import JSZip from 'jszip'
 import { Download, Loader2 } from 'lucide-react'
 import React, { useMemo, useState } from 'react'
@@ -145,26 +146,9 @@ ${links}
 </nav>`
 }
 
-/** Wrap body HTML in a full HTML document with Tailwind CDN + Google Fonts */
+/** Wrap HTML or TSX content in a standalone HTML document with Tailwind CDN + Google Fonts */
 function buildPageHtml(title: string, body: string): string {
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${title}</title>
-    <script src="https://cdn.tailwindcss.com"><\/script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Inter', sans-serif; }
-    </style>
-</head>
-<body>
-    ${body}
-</body>
-</html>`
+    return buildStandaloneHtmlDoc({ title, content: body })
 }
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -205,8 +189,10 @@ const ExportProject = () => {
 
             // ── 2. Inject navigation & write files ─────────────────────────
             pages.forEach((page) => {
-                const linkedHtml = injectNavigation(page.html, pages, page)
-                const fullHtml = buildPageHtml(page.title, linkedHtml)
+                const body = isTsxContent(page.html)
+                    ? page.html
+                    : injectNavigation(page.html, pages, page)
+                const fullHtml = buildPageHtml(page.title, body)
                 zip.file(page.filename, fullHtml)
             })
 
@@ -296,33 +282,33 @@ const ExportProject = () => {
                 <Button
                     variant="default"
                     disabled={!canExport || isExporting}
-                    className="flex items-center bg-[#18181b]/95 text-white border border-white/20 text-sm py-5 gap-2 cursor-pointer rounded-full"
+                    className="inline-flex items-center h-9 px-4 bg-[#6366F1] hover:bg-[#4F46E5] disabled:bg-[#222232] disabled:text-[#918FA1] disabled:border-white/[0.08] disabled:shadow-none text-white border border-[#C3C0FF]/40 text-[13px] font-medium gap-1.5 cursor-pointer rounded-full shadow-[0_0_24px_-6px_rgba(99,102,241,0.55)] transition-all duration-150"
                     title={canExport ? 'Export as web app' : 'Need at least 2 generated pages to export'}
                 >
                     {isExporting ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
-                        <Download className="h-4 w-4" />
+                        <Download className="h-3.5 w-3.5" />
                     )}
                     {isExporting 
                         ? (exportType === 'ai' ? 'Exporting with AI...' : 'Exporting...') 
                         : 'Export'}
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48 bg-[#18181b]/95 border border-white/20 text-white shadow-xl backdrop-blur-xl rounded-xl p-2 z-[100]">
+            <DropdownMenuContent align="end" className="w-52 bg-[#11111A]/95 border border-white/[0.1] text-[#E4E1EE] shadow-[0_20px_48px_-16px_rgba(0,0,0,0.9)] backdrop-blur-xl rounded-[14px] p-1.5 z-[100]">
                 <DropdownMenuItem 
                     onClick={handleExport} 
-                    className="flex items-center gap-2 cursor-pointer hover:bg-white/10 rounded-lg p-2 transition-colors"
+                    className="flex items-center gap-2.5 cursor-pointer hover:bg-white/[0.07] focus:bg-white/[0.07] rounded-[10px] px-2.5 py-2 transition-colors"
                 >
-                    <Download className="w-4 h-4 text-white/70" />
-                    <span className="text-sm font-medium">Standard Export (ZIP)</span>
+                    <Download className="w-3.5 h-3.5 text-[#7BD0FF]" />
+                    <span className="text-[13px] font-medium">Standard Export (ZIP)</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem 
                     onClick={handleExportAI} 
-                    className="flex items-center gap-2 cursor-pointer hover:bg-white/10 rounded-lg p-2 transition-colors mt-1"
+                    className="flex items-center gap-2.5 cursor-pointer hover:bg-white/[0.07] focus:bg-white/[0.07] rounded-[10px] px-2.5 py-2 transition-colors mt-0.5"
                 >
-                    <Bot className="w-4 h-4 text-purple-400" />
-                    <span className="text-sm font-medium">Export with AI (Routing)</span>
+                    <Bot className="w-3.5 h-3.5 text-[#C3C0FF]" />
+                    <span className="text-[13px] font-medium">Export with AI (Routing)</span>
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

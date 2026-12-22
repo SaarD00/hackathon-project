@@ -1,35 +1,55 @@
 "use client"
 
+import "@/app/landing.css"
 import { LoginForm } from "@/components/login-form"
+import DrawplyLogo from "@/components/landing/DrawplyLogo"
 import { useAuth } from "@/hooks/use-auth"
 import Link from "next/link"
 
 export default function LoginPage() {
-    const { isLoading, handleSignIn, signInForm } = useAuth()
-    const {
-        register,
-        handleSubmit,
-        formState: { errors }
-    } = signInForm
-    return (
-        <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-black text-[#EDEDED] p-6 md:p-10 relative overflow-hidden">
-            {/* Premium minimal background noise/grid - very subtle */}
-            <div className="absolute inset-0 -z-20 bg-[linear-gradient(to_right,#111_1px,transparent_1px),linear-gradient(to_bottom,#111_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_80%_50%_at_50%_0%,#000_60%,transparent_100%)]" />
+  const { isLoading, handleSignIn, signInForm } = useAuth()
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = signInForm
 
-            <div className="flex w-full max-w-md flex-col gap-8 relative z-10">
-                <Link href="/" className="flex items-center gap-3 self-center font-medium transition-transform hover:scale-[1.02] active:scale-95">
-                    {/* Minimal Logo */}
-                    <div className="relative w-10 h-10 flex items-center justify-center bg-transparent border border-white/10 rounded-md">
-                        <svg className="w-[20px] h-[20px] text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M4 12c0 0 4-7 8-7s8 7 8 7-4 7-8 7-8-7-8-7z" strokeWidth="1.5" strokeDasharray="3 3" opacity="0.85" />
-                            <path d="M6 18L18 6" />
-                            <circle cx="17.5" cy="6.5" r="0.75" fill="currentColor" stroke="none" />
-                        </svg>
-                    </div>
-                    <span className="text-2xl font-medium tracking-tight text-white">Samsaar</span>
-                </Link>
-                <LoginForm handleSubmit={handleSubmit} handleSignIn={handleSignIn} register={register} errors={errors} isLoading={isLoading} />
-            </div>
-        </div>
-    )
+  return (
+    <div className="drawply-landing cosmic-bg flex min-h-screen flex-col items-center justify-center gap-6 text-[#E4E1EE] p-4 sm:p-6 md:p-10 relative overflow-x-clip antialiased selection:bg-[#4F46E5] selection:text-white">
+      {/* Architectural box grid matching landing page */}
+      <div className="pointer-events-none fixed inset-0 iso-grid-bg" aria-hidden="true" />
+
+      {/* Luminous cosmic portal glow behind auth card */}
+      <div
+        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[340px] rounded-full portal-arc opacity-75"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] rounded-full portal-ring opacity-35"
+        aria-hidden="true"
+      />
+
+      <div className="flex w-full max-w-md flex-col gap-6 sm:gap-7 relative z-10">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2.5 self-center font-medium group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BD0FF] rounded-[12px] px-2 py-1 transition-transform hover:scale-[1.02] active:scale-95"
+        >
+          <span className="w-9 h-9 flex items-center justify-center">
+            <DrawplyLogo className="w-9 h-9" />
+          </span>
+          <span className="font-dp-title text-[22px] leading-[28px] tracking-[-0.3px] font-semibold text-[#E4E1EE]">
+            Drawply
+          </span>
+        </Link>
+
+        <LoginForm
+          handleSubmit={handleSubmit}
+          handleSignIn={handleSignIn}
+          register={register}
+          errors={errors}
+          isLoading={isLoading}
+        />
+      </div>
+    </div>
+  )
 }

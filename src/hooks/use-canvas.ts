@@ -1,6 +1,13 @@
 "use client";
 
-import { downloadBlob, generateFrameSnapshot } from "@/lib/frame-snapshot";
+import {
+  downloadBlob,
+  generateAnnotationSnapshot,
+  generateFrameSnapshot,
+} from "@/lib/frame-snapshot";
+import { buildStandaloneHtmlDoc } from "@/lib/export-html";
+import { resizeImageForAI } from "@/lib/client/image-resize";
+import type { GenerateResponse } from "@/lib/ai/types";
 import {
   addArrow,
   addEllipse,
@@ -74,13 +81,14 @@ export const useCanvas = () => {
     return shape?.type === "text";
   });
 
+  const hasEditableSelection = Object.keys(selectedShapes).some((id) => {
+    const shape = shapesEntities[id as keyof typeof shapesEntities];
+    return Boolean(shape && shape.type !== "generatedui" && shape.type !== "frame");
+  });
+
   useEffect(() => {
-    if (hasSelectedText) {
-      setIsSidebarOpen(true);
-    } else {
-      setIsSidebarOpen(false);
-    }
-  }, [hasSelectedText]);
+    setIsSidebarOpen(hasEditableSelection);
+  }, [hasEditableSelection]);
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const touchRef = useRef<Map<Number, TouchPointer>>(new Map());
@@ -902,6 +910,9 @@ export const useCanvas = () => {
   };
 };
 
+// Tracks latest Gemini Interactions API ID per generated UI shape for follow-up edits
+const interactionIdByShape = new Map<string, string>();
+
 export const useFrame = (shape: Shape | undefined) => {
   const dispatch = useAppDispatch();
   const [isGenerating, setIsGenerating] = useState(false);
@@ -917,28 +928,30 @@ export const useFrame = (shape: Shape | undefined) => {
   const handleGenerateDesign = useCallback(async (prompt?: string) => {
     // Guard clause if shape isn't loaded yet
     if (!shape) return;
+    let targetGeneratedUIId = "";
 
     try {
       setIsGenerating(true);
       const formData = new FormData();
 
-      let targetGeneratedUIId = "";
-
       if (shape.type === "frame") {
         const snapshot = await generateFrameSnapshot(shape, allShapes);
-        downloadBlob(snapshot, `frame-${shape.id}.png`);
-        formData.append("image", snapshot, `frame-${shape.id}.png`);
-        formData.append("frameNumber", shape.frameNumber.toString());
+        const resized = await resizeImageForAI(snapshot, {
+          maxLongEdge: 1280,
+          preferredType: "image/webp",
+        });
+        const ext = resized.type === "image/webp" ? "webp" : "png";
+        formData.append("image", resized, `frame-${shape.id}.${ext}`);
 
         const generateUIPosition = {
-          x: shape.x + shape.w + 50, // 20px to the right of the frame
-          y: shape.y, // aligned with the top of the frame
-          w: Math.max(400, shape.w), // at least 400px wide
-          h: Math.max(300, shape.h), // at least 300px tall
+          x: shape.x + shape.w + 50,
+          y: shape.y,
+          w: Math.max(400, shape.w),
+          h: Math.max(300, shape.h),
         };
-  
+
         targetGeneratedUIId = nanoid();
-  
+
         dispatch(
           addGeneratedUI({
             ...generateUIPosition,
@@ -948,13 +961,29 @@ export const useFrame = (shape: Shape | undefined) => {
           }),
         );
       } else if (shape.type === "generatedui") {
-        formData.append("uiSpecData", shape.uiSpecData || "");
-        
+        formData.append("currentCode", shape.uiSpecData || "");
+        const prevInteractionId = interactionIdByShape.get(shape.id);
+        if (prevInteractionId) {
+          formData.append("previousInteractionId", prevInteractionId);
+        }
+
+        // Capture any drawings, arrows, circles, or text notes placed over the Generated UI card
+        const annotationSnap = await generateAnnotationSnapshot(shape, allShapes);
+        if (annotationSnap) {
+          const resizedAnn = await resizeImageForAI(annotationSnap.blob, {
+            maxLongEdge: 1280,
+            preferredType: "image/webp",
+          });
+          const annExt = resizedAnn.type === "image/webp" ? "webp" : "png";
+          formData.append("image", resizedAnn, `annotations-${shape.id}.${annExt}`);
+          formData.append("annotationsSummary", annotationSnap.summary);
+        }
+
         const generateUIPosition = {
-          x: shape.x + shape.w + 50, // 50px to the right of the existing generated UI
-          y: shape.y, // aligned with the top
-          w: shape.w, // same width as the original
-          h: shape.h, // same height
+          x: shape.x + shape.w + 50,
+          y: shape.y,
+          w: shape.w,
+          h: shape.h,
         };
 
         targetGeneratedUIId = nanoid();
@@ -965,7 +994,7 @@ export const useFrame = (shape: Shape | undefined) => {
             id: targetGeneratedUIId,
             uiSpecData: null,
             // @ts-ignore
-            sourceFrameId: shape.sourceFrameId || shape.id, 
+            sourceFrameId: shape.sourceFrameId || shape.id,
           }),
         );
 
@@ -985,65 +1014,54 @@ export const useFrame = (shape: Shape | undefined) => {
         formData.append("prompt", prompt);
       }
 
-      const response = await fetch("/api/generate", {
+      const response = await fetch("/api/ai/generate", {
         method: "POST",
         body: formData,
       });
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`API error: ${response.status} - ${errorText}`);
+      const payload = (await response.json().catch(() => null)) as GenerateResponse | null;
+
+      if (!response.ok || !payload || !payload.ok || !payload.code) {
+        const errMessage =
+          payload?.error?.message ||
+          payload?.validation?.errors?.join(" · ") ||
+          `API error: ${response.status}`;
+        throw new Error(errMessage);
       }
 
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
-      let markup = "";
-
-      let time = 0;
-      const update = 200;
-
-      if (reader) {
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) {
-              dispatch(
-                updateShape({
-                  id: targetGeneratedUIId,
-                  patch: {
-                    uiSpecData: markup,
-                  },
-                }),
-              );
-              break
-            }
-            const chunk = decoder.decode(value)
-            markup += chunk;
-
-            const now = Date.now();
-            if (now - time >= update) {
-              dispatch(
-                updateShape({
-                  id: targetGeneratedUIId,
-                  patch: {
-                    uiSpecData: markup,
-                  },
-                }),
-              );
-              time = now;
-            }
-          }
-        } finally {
-          reader.releaseLock();
-        }
+      if (payload.interactionId) {
+        interactionIdByShape.set(targetGeneratedUIId, payload.interactionId);
       }
-      
+
+      dispatch(
+        updateShape({
+          id: targetGeneratedUIId,
+          patch: {
+            uiSpecData: payload.code,
+          },
+        }),
+      );
+
       dispatch(commitHistory());
-
-      console.log("FormData ready for API:", formData);
+      return targetGeneratedUIId;
 
     } catch (error) {
-      console.error("Failed to generate design snapshot:", error);
+      console.error("Failed to generate design:", error);
+      // Avoid leaving a permanently stuck "Generating Design..." card on failure
+      if (targetGeneratedUIId) {
+        dispatch(
+          updateShape({
+            id: targetGeneratedUIId,
+            patch: {
+              uiSpecData: `<div style="padding:32px;font-family:Inter,sans-serif;background:#0C0E18;color:#F2F1FA;border-radius:12px;">
+                <p style="font-size:13px;font-weight:600;color:#FCA5A5;margin-bottom:8px;">Generation failed</p>
+                <p style="font-size:12px;color:#C7C4D8;line-height:1.5;">${error instanceof Error ? error.message.replace(/</g, "&lt;") : "Unknown error"}</p>
+              </div>`,
+            },
+          }),
+        );
+      }
+      throw error;
     } finally {
       setIsGenerating(false);
     }
@@ -1055,26 +1073,16 @@ export const useFrame = (shape: Shape | undefined) => {
   };
 };
 
-export const ExportDesign = (generatedUIId: string, htmlContent: string) => {
-  if (!htmlContent) {
-    console.warn("No HTML content provided to export.");
+export const ExportDesign = (generatedUIId: string, content: string) => {
+  if (!content) {
+    console.warn("No content provided to export.");
     return;
   }
 
-  const fullHtml = `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Exported Design ${generatedUIId}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body>
-  ${htmlContent}
-</body>
-</html>
-  `.trim();
+  const fullHtml = buildStandaloneHtmlDoc({
+    title: `Exported Design ${generatedUIId}`,
+    content,
+  });
 
   const blob = new Blob([fullHtml], { type: "text/html" });
   downloadBlob(blob, `design-${generatedUIId}.html`);

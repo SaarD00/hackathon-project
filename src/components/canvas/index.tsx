@@ -11,6 +11,7 @@ import { LinePreview } from "./shapes/line/preview";
 import { FramePreview } from "./shapes/frame/preview";
 import { FreeDrawStrokePreview } from "./shapes/stroke/preview";
 import { SelectionOverlay } from "./shapes/selection";
+import ReactiveDotGrid from "./reactive-dot-grid";
 
 type Props = {};
 
@@ -34,16 +35,24 @@ const InfiniteCanvas = (props: Props) => {
     const draftShape = getDraftShape()
     const freeDrawPoints = getFreeDrawPoints()
     return (
-        <div>
+        <div className="relative bg-[#050509] w-screen h-screen overflow-hidden">
+            {/* Soft atmospheric radial indigo-violet center glow */}
+            <div
+                className="pointer-events-none fixed inset-0 z-0"
+                style={{
+                    backgroundImage:
+                        "radial-gradient(ellipse 52% 44% at 52% 48%, rgba(79, 70, 229, 0.14), rgba(113, 42, 226, 0.06) 46%, transparent 75%)",
+                }}
+                aria-hidden="true"
+            />
             <TextSideBar isOpen={isSidebarOpen} />
 
             <div
                 ref={attachCanvasRef}
                 role="application"
-                aria-label="drawing cavas"
-                // Inside InfiniteCanvas.tsx change the structural wrapper classes:
+                aria-label="drawing canvas"
                 className={cn(
-                    "relative w-screen h-screen overflow-hidden select-none z-0", // 👈 Changed w-full h-full to w-screen h-screen
+                    "relative w-screen h-screen overflow-hidden select-none z-0",
                     {
                         "cursor-grabbing": viewport.mode === "panning",
                         "cursor-grab": viewport.mode === "shiftPanning",
@@ -51,11 +60,8 @@ const InfiniteCanvas = (props: Props) => {
                         "cursor-default": currentTool === "select" && viewport.mode === "idle",
                     }
                 )}
-                style={{ 
+                style={{
                     touchAction: "none",
-                    backgroundImage: `radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.15) 1px, transparent 0)`,
-                    backgroundSize: `${24 * viewport.scale}px ${24 * viewport.scale}px`,
-                    backgroundPosition: `${viewport.translate.x}px ${viewport.translate.y}px`
                 }}
                 onPointerDown={onPointerDown}
                 onPointerCancel={onPointerCancel}
@@ -64,6 +70,12 @@ const InfiniteCanvas = (props: Props) => {
                 onPointerUp={onPointerUp}
                 draggable={false}
             >
+                {/* Interactive Stitch-style proximity & trail white dot grid */}
+                <ReactiveDotGrid
+                    scale={viewport.scale}
+                    translateX={viewport.translate.x}
+                    translateY={viewport.translate.y}
+                />
                 <div
                     className="absolute origin-top-left pointer-events-none z-10"
                     style={{

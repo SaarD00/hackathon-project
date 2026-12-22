@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { buildStandaloneHtmlDoc } from "@/lib/export-html";
 import { GeneratedUIShape, updateShape } from "@/redux/slice/shapes";
 import { useAppDispatch } from "@/redux/store";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -12,44 +13,14 @@ type Props = {
 
 const DESIGN_WIDTH = 1280;
 
-/**
- * Build a full HTML document that wraps the AI-generated body content
- * with proper head tags, Tailwind CDN, and a height-reporter script.
- */
 const buildPreviewDoc = (bodyHtml: string, shapeId: string): string => {
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script src="https://cdn.tailwindcss.com"><\/script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Inter', sans-serif;
-            overflow: hidden;
-            width: ${DESIGN_WIDTH}px;
-        }
-    </style>
-</head>
-<body>
-    ${bodyHtml}
-    <script>
-        // Report the rendered content height back to the parent
-        function reportHeight() {
-            const h = document.documentElement.scrollHeight;
-            window.parent.postMessage({ type: 'iframe-height', shapeId: '${shapeId}', height: h }, '*');
-        }
-        // Report after initial render
-        window.addEventListener('load', () => { setTimeout(reportHeight, 200); });
-        // Also report after Tailwind finishes processing
-        new MutationObserver(() => { setTimeout(reportHeight, 100); })
-            .observe(document.documentElement, { childList: true, subtree: true, attributes: true });
-    <\/script>
-</body>
-</html>`;
+    return buildStandaloneHtmlDoc({
+        title: "Generated UI Preview",
+        content: bodyHtml,
+        isPreview: true,
+        shapeId,
+        designWidth: DESIGN_WIDTH,
+    });
 };
 
 const GeneratedUi = ({
@@ -107,7 +78,7 @@ const GeneratedUi = ({
     return (
         <div
             ref={containerRef}
-            className="absolute flex pointer-events-none"
+            className="absolute flex flex-col pointer-events-none"
             style={{
                 left: shape.x,
                 top: shape.y,
@@ -115,44 +86,57 @@ const GeneratedUi = ({
                 height: "auto",
             }}
         >
-            <div className="relative p-4 bg-[#020202] w-full rounded-2xl border border-white/50 ">
-                <div className=" -top-10 justify-between mb-2 items-center  flex">
-
-                    <div style={{ fontSize: '20px' }} className=" -top-6 left-0 text-md p-2   rounded whitespace-nowrap text-white/60 bg-black/40">
-                        Generated UI
-                    </div>
-                    <Button size="default" variant="outline" onClick={handlExportDesign} disabled={!shape.uiSpecData} style={{ pointerEvents: "auto" }}>Export</Button>
-                </div>
-                <div>
-                    {shape.uiSpecData ? (
-                        <div
-                            className="overflow-hidden rounded-xl"
-                            style={{
-                                height: `${scaledHeight}px`,
-                            }}
-                        >
-                            <iframe
-                                srcDoc={srcdoc}
-                                sandbox="allow-scripts"
-                                style={{
-                                    width: `${DESIGN_WIDTH}px`,
-                                    height: iframeHeight > 0 ? `${iframeHeight}px` : '10px',
-                                    border: 'none',
-                                    transformOrigin: 'top left',
-                                    transform: `scale(${scaleFactor})`,
-                                    display: 'block',
-                                }}
-                                title="Generated UI Preview"
-                            />
-                        </div>
-                    ) : (
-                        <div className="flex items-center justify-center p-8 text-white/60">
-                            <p className="animate-pulse">Generating Design...</p>
-                        </div>
-                    )}
+            {/* External label row above card matching canvas reference */}
+            <div className="absolute -top-8 left-0 right-0 flex items-center justify-between gap-2 whitespace-nowrap">
+                <span className="font-mono text-[12px] font-medium text-[#C3C0FF]">
+                    Generated UI
+                </span>
+                <div className="flex items-center gap-2.5">
+                    <span className="font-mono text-[11px] text-[#7C7E8C] tabular-nums">
+                        {Math.round(shape.w)} × {Math.round(shape.h)}
+                    </span>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handlExportDesign}
+                        disabled={!shape.uiSpecData}
+                        className="h-6 px-2.5 rounded-full bg-[#181824]/95 hover:bg-[#222232] border border-white/[0.12] text-[#E4E1EE] text-[11px] font-medium"
+                        style={{ pointerEvents: "auto" }}
+                    >
+                        Export
+                    </Button>
                 </div>
             </div>
 
+            <div className="relative p-1.5 bg-[#0A0B14]/95 w-full rounded-[16px] border border-white/[0.14] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.95),0_0_48px_-16px_rgba(79,70,229,0.28),inset_0_1px_0_rgba(195,192,255,0.14)] overflow-hidden">
+                {shape.uiSpecData ? (
+                    <div
+                        className="overflow-hidden rounded-[12px]"
+                        style={{
+                            height: `${scaledHeight}px`,
+                        }}
+                    >
+                        <iframe
+                            srcDoc={srcdoc}
+                            sandbox="allow-scripts"
+                            style={{
+                                width: `${DESIGN_WIDTH}px`,
+                                height: iframeHeight > 0 ? `${iframeHeight}px` : '10px',
+                                border: 'none',
+                                transformOrigin: 'top left',
+                                transform: `scale(${scaleFactor})`,
+                                display: 'block',
+                            }}
+                            title="Generated UI Preview"
+                        />
+                    </div>
+                ) : (
+                    <div className="relative flex flex-col items-center justify-center gap-2 p-10 min-h-[200px] text-[#C7C4D8] rounded-[12px] bg-[#0C0E18] overflow-hidden">
+                        <span className="w-2 h-2 rounded-full bg-[#818CF8] animate-pulse" />
+                        <p className="font-mono text-[12px] animate-pulse">Generating Design...</p>
+                    </div>
+                )}
+            </div>
         </div>
     );
 };

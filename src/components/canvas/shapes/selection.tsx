@@ -119,41 +119,41 @@ export const SelectionOverlay = ({
 
   return (
     <div
-      className="absolute pointer-events-none border-2 border-blue-500 bg-blue-500/10"
+      className="absolute pointer-events-none border border-[#818CF8]/80 bg-[#4F46E5]/[0.04]"
       style={{
         left: bounds.x - 2,
         top: bounds.y - 2,
         width: bounds.w + 4,
         height: bounds.h + 4,
-        borderRadius: shape.type === 'frame' ? '10px' : '4px',
+        borderRadius: shape.type === 'frame' ? '15px' : shape.type === 'generatedui' ? '17px' : '6px',
       }}
     >
       {isResizable && (
         <>
           <div
-            className="absolute w-3 h-3 bg-blue-500 border border-white rounded-full cursor-nw-resize pointer-events-auto"
-            style={{ top: -6, left: -6 }}
+            className="absolute w-2.5 h-2.5 bg-[#E4E1EE] border border-[#6366F1] rounded-[3px] shadow-[0_0_8px_rgba(129,140,248,0.55)] cursor-nw-resize pointer-events-auto"
+            style={{ top: -5, left: -5 }}
             onPointerDown={(e) => handlePointerDown(e, 'nw')}
             onPointerMove={(e) => handlePointerMove(e, 'nw')}
             onPointerUp={handlePointerUp}
           />
           <div
-            className="absolute w-3 h-3 bg-blue-500 border border-white rounded-full cursor-ne-resize pointer-events-auto"
-            style={{ top: -6, right: -6 }}
+            className="absolute w-2.5 h-2.5 bg-[#E4E1EE] border border-[#6366F1] rounded-[3px] shadow-[0_0_8px_rgba(129,140,248,0.55)] cursor-ne-resize pointer-events-auto"
+            style={{ top: -5, right: -5 }}
             onPointerDown={(e) => handlePointerDown(e, 'ne')}
             onPointerMove={(e) => handlePointerMove(e, 'ne')}
             onPointerUp={handlePointerUp}
           />
           <div
-            className="absolute w-3 h-3 bg-blue-500 border border-white rounded-full cursor-sw-resize pointer-events-auto"
-            style={{ bottom: -6, left: -6 }}
+            className="absolute w-2.5 h-2.5 bg-[#E4E1EE] border border-[#6366F1] rounded-[3px] shadow-[0_0_8px_rgba(129,140,248,0.55)] cursor-sw-resize pointer-events-auto"
+            style={{ bottom: -5, left: -5 }}
             onPointerDown={(e) => handlePointerDown(e, 'sw')}
             onPointerMove={(e) => handlePointerMove(e, 'sw')}
             onPointerUp={handlePointerUp}
           />
           <div
-            className="absolute w-3 h-3 bg-blue-500 border border-white rounded-full cursor-se-resize pointer-events-auto"
-            style={{ bottom: -6, right: -6 }}
+            className="absolute w-2.5 h-2.5 bg-[#E4E1EE] border border-[#6366F1] rounded-[3px] shadow-[0_0_8px_rgba(129,140,248,0.55)] cursor-se-resize pointer-events-auto"
+            style={{ bottom: -5, right: -5 }}
             onPointerDown={(e) => handlePointerDown(e, 'se')}
             onPointerMove={(e) => handlePointerMove(e, 'se')}
             onPointerUp={handlePointerUp}
@@ -162,10 +162,10 @@ export const SelectionOverlay = ({
       )}
       {!isResizable && (
         <>
-          <div className="absolute w-2 h-2 bg-blue-500 border border-white rounded-full -top-1 -left-1" />
-          <div className="absolute w-2 h-2 bg-blue-500 border border-white rounded-full -top-1 -right-1" />
-          <div className="absolute w-2 h-2 bg-blue-500 border border-white rounded-full -bottom-1 -left-1" />
-          <div className="absolute w-2 h-2 bg-blue-500 border border-white rounded-full -bottom-1 -right-1" />
+          <div className="absolute w-2.5 h-2.5 bg-[#E4E1EE] border border-[#6366F1] rounded-[3px] shadow-[0_0_8px_rgba(129,140,248,0.55)] -top-[5px] -left-[5px]" />
+          <div className="absolute w-2.5 h-2.5 bg-[#E4E1EE] border border-[#6366F1] rounded-[3px] shadow-[0_0_8px_rgba(129,140,248,0.55)] -top-[5px] -right-[5px]" />
+          <div className="absolute w-2.5 h-2.5 bg-[#E4E1EE] border border-[#6366F1] rounded-[3px] shadow-[0_0_8px_rgba(129,140,248,0.55)] -bottom-[5px] -left-[5px]" />
+          <div className="absolute w-2.5 h-2.5 bg-[#E4E1EE] border border-[#6366F1] rounded-[3px] shadow-[0_0_8px_rgba(129,140,248,0.55)] -bottom-[5px] -right-[5px]" />
         </>
       )}
     </div>

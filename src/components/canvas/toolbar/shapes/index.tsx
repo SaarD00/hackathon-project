@@ -74,7 +74,21 @@ const tools: Array<{
 const ToolBarShapes = () => {
   const { currentTool, selectTool } = useCanvas()
   return (
-    <div className="flex flex-col items-center backdrop-blur-xl   bg-white/[0.08] border border-white/[0.12] gap-2 rounded-full p-2 shadow-2xl">
+    <div className="relative flex flex-col items-center gap-1.5 rounded-full p-2 overflow-hidden backdrop-blur-2xl backdrop-saturate-[180%] bg-gradient-to-b from-[#17152E]/58 via-[#0F0E1D]/64 to-[#090813]/74 border border-[#A5B4FC]/22 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.88),0_0_38px_-14px_rgba(124,58,237,0.32),inset_0_1px_0_rgba(255,255,255,0.22),inset_0_-1px_0_rgba(139,92,246,0.14),inset_0_0_26px_-14px_rgba(139,92,246,0.34)]">
+      {/* Liquid-glass top specular edge highlight */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-[#E0E7FF]/50 to-transparent"
+      />
+      {/* Subtle internal purple/indigo glass refraction */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-full overflow-hidden"
+      >
+        <div className="absolute -top-6 -left-6 w-20 h-28 rounded-full bg-[#8B5CF6]/[0.16] blur-2xl" />
+        <div className="absolute -bottom-8 -right-6 w-20 h-28 rounded-full bg-[#6366F1]/[0.14] blur-2xl" />
+      </div>
+
       {tools.map((tool) => (
         <Button
           key={tool.id}
@@ -82,10 +96,10 @@ const ToolBarShapes = () => {
           size="lg"
           onClick={() => selectTool(tool.id)}
           className={cn(
-            'cursor-pointer rounded-full w-11 h-11 p-0 flex items-center justify-center transition-all',
+            'relative z-10 cursor-pointer rounded-full w-10 h-10 p-0 flex items-center justify-center transition-all duration-200',
             currentTool === tool.id
-              ? 'text-white bg-white/[0.12] border border-white/[0.16]'
-              : 'text-neutral-400 hover:text-white hover:bg-white/[0.06] border border-transparent'
+              ? 'text-white bg-[#6366F1]/25 border border-[#A5B4FC]/38 shadow-[0_0_18px_-4px_rgba(124,58,237,0.65),inset_0_1px_0_rgba(255,255,255,0.25)] hover:bg-[#6366F1]/32 hover:text-white'
+              : 'text-[#C7C4D8]/75 hover:text-white hover:bg-[#8B5CF6]/18 border border-transparent hover:border-[#A5B4FC]/18'
           )}
           title={`${tool.label} - ${tool.description}`}
         >

@@ -1,8 +1,9 @@
+import { applyColorOpacity } from "@/lib/color";
 import { RectShape } from "@/redux/slice/shapes";
 
 export const Rectangle = ({ shape }: { shape: RectShape }) => (
   <div
-    className="absolute border-solid pointer-events-none"
+    className="absolute pointer-events-none"
     style={{
       left: shape.x,
       top: shape.y,
@@ -10,8 +11,10 @@ export const Rectangle = ({ shape }: { shape: RectShape }) => (
       height: shape.h,
       borderColor: shape.stroke,
       borderWidth: shape.strokeWidth,
-      backgroundColor: shape.fill ?? "transparent",
-      borderRadius: "8px", // Add rounded corners
+      borderStyle: shape.strokeStyle ?? "solid",
+      backgroundColor: applyColorOpacity(shape.fill, shape.fillOpacity ?? 1),
+      borderRadius: `${shape.borderRadius ?? 8}px`,
+      opacity: shape.opacity ?? 1,
     }}
   />
 );
