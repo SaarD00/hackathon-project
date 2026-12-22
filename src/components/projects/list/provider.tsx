@@ -6,19 +6,19 @@ import React, { useEffect } from "react"
 
 type Props = {
     children?: React.ReactNode,
-    initialProjects: any
+    initialProjects: { _valueJSON?: unknown } | null
 }
 
 const ProjectsProvider = ({ children, initialProjects }: Props) => {
     const dispatch = useAppDispatch()
 
     useEffect(() => {
-        if (initialProjects?._valueJSON) {
-            const projectsData = initialProjects._valueJSON
+        const raw = initialProjects?._valueJSON as Parameters<typeof fetchProjectsSuccess>[0]["projects"] | undefined
+        if (Array.isArray(raw)) {
             dispatch(
                 fetchProjectsSuccess({
-                    projects: projectsData,
-                    total: projectsData.length,
+                    projects: raw,
+                    total: raw.length,
                 })
             )
         }

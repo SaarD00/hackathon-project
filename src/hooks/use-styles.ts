@@ -84,9 +84,9 @@ export const useMoodBoard = (guidedImages: MoodBoardImage[]) => {
 
   useEffect(() => {
     if (guidedImages && guidedImages.length > 0) {
-      const serverImages: MoodBoardImage[] = guidedImages.map((img: any) => ({
+      const serverImages: MoodBoardImage[] = guidedImages.map((img: { id: string; url?: string; storageId?: string }) => ({
        id: img.id,
-       preview: img.url,
+       preview: img.url || "",
        uploaded: true,
        uploading: false,
        url  : img.url,

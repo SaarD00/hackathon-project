@@ -1,4 +1,4 @@
-import { InspirationImagesQuery, MoodBoardImagesQuery, StyleGuideQuery } from "@/convex/query.config";
+import { MoodBoardImagesQuery, StyleGuideQuery } from "@/convex/query.config";
 import { prompts } from "@/prompts";
 import { google } from "@ai-sdk/google";
 import { streamText } from "ai";
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
     if (uiSpecData) {
       systemPrompt = prompts.generativeUiRefinement.system;
       userPrompt = `Available Colors: ${colours
-        .map((color: any) => color.swatches.map((s: any) => s.hexColor).join(", "))
+        .map((color) => color.swatches.map((s) => s.hexColor).join(", "))
         .join("; ")}\n\n`;
       if (prompt) {
         userPrompt += `USER REQUEST: "${prompt}"\n\n`;
@@ -71,16 +71,16 @@ export async function POST(request: NextRequest) {
       systemPrompt = prompts.generativeUi.system;
       userPrompt = `StyleGuide:
 Colors: ${colours
-          .map((color: any) =>
+          .map((color) =>
             color.swatches
-              .map((swatch: any) => `${swatch.name}: ${swatch.hexColor}`)
+              .map((swatch) => `${swatch.name}: ${swatch.hexColor}`)
               .join(", "),
           )
           .join("; ")}
 Typography: ${typography
-          .map((t: any) =>
+          .map((t) =>
             t.styles
-              .map((s: any) => `${s.name}: ${s.fontFamily} ${s.fontWeight} ${s.fontSize}/${s.lineHeight}`)
+              .map((s) => `${s.name}: ${s.fontFamily} ${s.fontWeight} ${s.fontSize}/${s.lineHeight}`)
               .join(", "),
           )
           .join("; ")}

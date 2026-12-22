@@ -5,14 +5,18 @@ import { restoreViewport } from '@/redux/slice/viewport';
 import { useAppDispatch } from '@/redux/store'
 import React, { useEffect } from 'react'
 
-type Props = { children: React.ReactNode; initialProject: any }
+type ParsedProjectValue = {
+    sketchesData?: Parameters<typeof loadProject>[0];
+    viewportData?: Parameters<typeof restoreViewport>[0];
+}
+
+type Props = { children: React.ReactNode; initialProject: { _valueJSON?: unknown } | null }
 
 const ProjectProvider = ({ children, initialProject }: Props) => {
     const dispatch = useAppDispatch()
     useEffect(() => {
-        if (initialProject?._valueJSON?.sketchesData) {
-            const projectData = initialProject._valueJSON
-
+        const projectData = initialProject?._valueJSON as ParsedProjectValue | undefined
+        if (projectData?.sketchesData) {
             // Load the sketches data into the shapes Redux state
             dispatch(loadProject(projectData.sketchesData))
 

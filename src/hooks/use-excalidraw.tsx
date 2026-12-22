@@ -1,8 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from "react";
-import { ExcalidrawElement } from "@excalidraw/excalidraw/types/element/types";
-import { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types/types";
+import React, { createContext, useContext, useState, useCallback, useMemo } from "react";
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { exportToBlob } from "@excalidraw/excalidraw";
 
 export type GeneratedUIShape = {
@@ -12,23 +12,47 @@ export type GeneratedUIShape = {
   h: number;
 };
 
+type ExcalidrawAppStateSlice = {
+  zoom: { value: number };
+  scrollX: number;
+  scrollY: number;
+  selectedElementIds: Record<string, boolean>;
+};
+
+type InitialProjectPayload = {
+  _valueJSON?: {
+    sketchesData?: readonly ExcalidrawElement[];
+    viewportData?: Partial<ExcalidrawAppStateSlice>;
+  };
+} | null;
+
+type AddGeneratedUIFn = (
+  uiSpecData: string | null,
+  position?: { x: number; y: number; w: number; h: number }
+) => string;
+
+type UpdateGeneratedUIFn = (id: string, uiSpecData: string) => void;
+
 type CanvasContextType = {
   excalidrawAPI: ExcalidrawImperativeAPI | null;
   setExcalidrawAPI: (api: ExcalidrawImperativeAPI | null) => void;
   generatedUIs: GeneratedUIShape[];
   setGeneratedUIs: React.Dispatch<React.SetStateAction<GeneratedUIShape[]>>;
-  addGeneratedUI: (uiSpecData: string, position?: {x: number, y: number, w: number, h: number}) => string;
+  addGeneratedUI: AddGeneratedUIFn;
   removeGeneratedUI: (id: string) => void;
-  updateGeneratedUI: (id: string, uiSpecData: string) => void;
-  appState: { zoom: { value: number }, scrollX: number, scrollY: number, selectedElementIds: Record<string, boolean> };
-  setAppState: React.Dispatch<React.SetStateAction<any>>;
+  updateGeneratedUI: UpdateGeneratedUIFn;
+  appState: ExcalidrawAppStateSlice;
+  setAppState: React.Dispatch<React.SetStateAction<ExcalidrawAppStateSlice>>;
   selectedElements: readonly ExcalidrawElement[];
-  initialData: any;
+  initialData: {
+    elements?: readonly ExcalidrawElement[];
+    appState?: Partial<ExcalidrawAppStateSlice>;
+  } | null;
 };
 
 const CanvasContext = createContext<CanvasContextType | null>(null);
 
-export const CanvasProvider = ({ children, initialProject }: { children: React.ReactNode, initialProject: any }) => {
+export const CanvasProvider = ({ children, initialProject }: { children: React.ReactNode; initialProject: InitialProjectPayload }) => {
   const [excalidrawAPI, setExcalidrawAPI] = useState<ExcalidrawImperativeAPI | null>(null);
   const [generatedUIs, setGeneratedUIs] = useState<GeneratedUIShape[]>([]);
 
@@ -49,12 +73,12 @@ export const CanvasProvider = ({ children, initialProject }: { children: React.R
     return null;
   }, [initialProject]);
 
-  const addGeneratedUI = useCallback((uiSpecData: string, position?: {x: number, y: number, w: number, h: number}) => {
+  const addGeneratedUI = useCallback((uiSpecData: string | null, position?: {x: number, y: number, w: number, h: number}) => {
     if (!excalidrawAPI) return "";
     const elements = excalidrawAPI.getSceneElements();
 
     const newId = `generatedui-${Date.now()}`;
-    const newElement: any = {
+    const newElement = {
       type: "rectangle",
       version: 1,
       versionNonce: Date.now(),
@@ -83,7 +107,7 @@ export const CanvasProvider = ({ children, initialProject }: { children: React.R
       customData: {
         isGeneratedUi: true,
       },
-    };
+    } as unknown as ExcalidrawElement;
 
     excalidrawAPI.updateScene({
       elements: [...elements, newElement],
@@ -93,7 +117,7 @@ export const CanvasProvider = ({ children, initialProject }: { children: React.R
       ...prev,
       {
         id: newId,
-        uiSpecData,
+        uiSpecData: uiSpecData ?? "",
         w: position?.w ?? 1280,
         h: position?.h ?? 800,
       },
@@ -105,7 +129,7 @@ export const CanvasProvider = ({ children, initialProject }: { children: React.R
     if (!excalidrawAPI) return;
     const elements = excalidrawAPI.getSceneElements();
     excalidrawAPI.updateScene({
-      elements: elements.filter((el) => el.id !== id),
+      elements: elements.filter((el: ExcalidrawElement) => el.id !== id),
     });
     setGeneratedUIs((prev) => prev.filter((ui) => ui.id !== id));
   }, [excalidrawAPI]);
@@ -117,7 +141,7 @@ export const CanvasProvider = ({ children, initialProject }: { children: React.R
   const selectedElements = useMemo(() => {
     if (!excalidrawAPI) return [];
     const elements = excalidrawAPI.getSceneElements();
-    return elements.filter(el => appState.selectedElementIds[el.id]);
+    return elements.filter((el: ExcalidrawElement) => appState.selectedElementIds[el.id]);
   }, [excalidrawAPI, appState.selectedElementIds]);
 
   return (
@@ -147,7 +171,7 @@ export const useCanvas = () => {
   return context;
 };
 
-export const useFrame = (selectedElement: ExcalidrawElement | undefined, excalidrawAPI: ExcalidrawImperativeAPI | null, addGeneratedUI: any, updateGeneratedUI: any, generatedUIs: GeneratedUIShape[]) => {
+export const useFrame = (selectedElement: ExcalidrawElement | undefined, excalidrawAPI: ExcalidrawImperativeAPI | null, addGeneratedUI: AddGeneratedUIFn, updateGeneratedUI: UpdateGeneratedUIFn, generatedUIs: GeneratedUIShape[]) => {
   const [isGenerating, setIsGenerating] = useState(false);
 
   const handleGenerateDesign = useCallback(async (prompt?: string) => {
@@ -160,7 +184,7 @@ export const useFrame = (selectedElement: ExcalidrawElement | undefined, excalid
 
       if (selectedElement.type === "frame") {
         const elements = excalidrawAPI.getSceneElements();
-        const elementsInFrame = elements.filter(el => el.frameId === selectedElement.id);
+        const elementsInFrame = elements.filter((el: ExcalidrawElement) => el.frameId === selectedElement.id);
         
         const blob = await exportToBlob({
           elements: elementsInFrame,

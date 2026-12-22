@@ -1,12 +1,9 @@
 "use client";
 
-import dynamic from 'next/dynamic';
+import dynamic from "next/dynamic";
 
-const ExcalidrawCanvas = dynamic(
-  () => import('./excalidraw-canvas').then((mod) => mod.ExcalidrawCanvas),
-  { ssr: false }
-);
+const InfiniteCanvas = dynamic(() => import("./index"), { ssr: false });
 
 export function ClientCanvasWrapper() {
-  return <ExcalidrawCanvas />;
+  return <InfiniteCanvas />;
 }

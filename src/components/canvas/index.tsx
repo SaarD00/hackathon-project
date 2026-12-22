@@ -13,9 +13,7 @@ import { FreeDrawStrokePreview } from "./shapes/stroke/preview";
 import { SelectionOverlay } from "./shapes/selection";
 import ReactiveDotGrid from "./reactive-dot-grid";
 
-type Props = {};
-
-const InfiniteCanvas = (props: Props) => {
+const InfiniteCanvas = () => {
     const {
         viewport,
         shapes,
@@ -29,7 +27,6 @@ const InfiniteCanvas = (props: Props) => {
         getDraftShape,
         getFreeDrawPoints,
         isSidebarOpen,
-        hasSelectedText,
     } = useCanvas();
 
     const draftShape = getDraftShape()
@@ -112,9 +109,8 @@ const InfiniteCanvas = (props: Props) => {
                     {draftShape && draftShape.type === "frame" && (
                         <FramePreview currentWorld={draftShape.currentWorld} startWorld={draftShape.startWorld} />
                     )}
-                    {currentTool === 'freedraw' && freeDrawPoints!.length > 1 && (
-                        // @ts-ignore
-                        <FreeDrawStrokePreview points={freeDrawPoints} />
+                    {currentTool === 'freedraw' && (freeDrawPoints?.length ?? 0) > 1 && (
+                        <FreeDrawStrokePreview points={freeDrawPoints ?? []} />
                     )}
                 </div>
             </div>

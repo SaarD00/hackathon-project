@@ -18,7 +18,7 @@ interface AutosaveProjectResponse {
 
 interface AutosaveProjectRequest {
     projectId: string,
-    data: any,
+    data: Record<string, unknown>,
 }
 export const ProjectApi = createApi({
     reducerPath: 'projectApi',

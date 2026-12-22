@@ -1,5 +1,6 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
+import { Id } from "./_generated/dataModel";
 import {v}  from "convex/values"
 
 export const getMoodBoardImages = query({
@@ -11,9 +12,8 @@ export const getMoodBoardImages = query({
         const project = await ctx.db.get(projectId)
         if (!project || project.userId !== userId) throw new Error('Project not found or access denied')
 
-        const storageIds  = project.moodBoardImages || []
-        // @ts-ignore
-        const images = await Promise.all(storageIds.map(async (storageId: string) => {
+        const storageIds = (project.moodBoardImages || []) as Id<"_storage">[]
+        const images = await Promise.all(storageIds.map(async (storageId, index) => {
             try {
                 const url = await ctx.storage.getUrl(storageId)
                 return {
@@ -22,20 +22,15 @@ export const getMoodBoardImages = query({
                     url,
                     uploaded: true,
                     uploading: false,
-                    index: storageIds.indexOf(storageId)
+                    index,
                 }
-            } catch (error) {
+            } catch {
                 return null
-                
             }
-
-            
-
-
-           
         }))
-         return images.filter((img: any) => img !== null).sort((a: any, b: any) => (a!.index - b!.index)
-        )
+        return images
+            .filter((img): img is NonNullable<typeof img> => img !== null)
+            .sort((a, b) => a.index - b.index)
     },
 })
 

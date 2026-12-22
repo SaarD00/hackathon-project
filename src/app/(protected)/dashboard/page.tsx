@@ -5,7 +5,6 @@ import { redirect } from "next/navigation"
 
 
 const page = async () => {
-    // @ts-ignore
     const { entitlement, profileName } = await SubscriptionEntitlementQuery()
     if (!entitlement._valueJSON) {
         // redirect(`/billing/${combinedSlug(profileName!)}`)

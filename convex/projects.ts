@@ -1,6 +1,7 @@
-import { mutation, query } from "./_generated/server"
+import { mutation, query, MutationCtx } from "./_generated/server"
+import { Id } from "./_generated/dataModel"
 import { getAuthUserId } from "@convex-dev/auth/server"
-import {v} from "convex/values"
+import { v } from "convex/values"
 
 export const getProject = query({
   args: { projectId: v.id('projects') },
@@ -38,7 +39,7 @@ export const createProject = mutation({
     const projectId = await ctx.db.insert("projects", {
       userId,
       name: projectName,
-      sketchesData, 
+      sketchesData,
       thumbnail,
       isPublic: false,
       createdAt: Date.now(),
@@ -55,10 +56,10 @@ export const createProject = mutation({
   },
 })
 
-async function getNextProjectNumber(ctx: any, userId: string): Promise<number> {
-  const counter = await ctx.db.query("project_counters").withIndex("by_userId", (q: any) =>q.eq("userId", userId)).first()
+async function getNextProjectNumber(ctx: MutationCtx, userId: Id<"users">): Promise<number> {
+  const counter = await ctx.db.query("project_counters").withIndex("by_userId", (q) => q.eq("userId", userId)).first()
 
-  if (!counter) { 
+  if (!counter) {
     await ctx.db.insert("project_counters", {
       userId,
       nextProjectNumber: 1,
@@ -87,7 +88,7 @@ export const getUserProjects = query({
 
     const projects = allProjects.slice(0, limit);
 
-    return projects.map((project: any) => ({
+    return projects.map((project) => ({
       _id: project._id,
       name: project.name,
       thumbnail: project.thumbnail,
@@ -110,7 +111,7 @@ export const getProjectStyleGuide = query({
     const project = await ctx.db.get(projectId)
     if (!project) throw new Error('Project not found')
 
-  //  Check ownership or public access
+    //  Check ownership or public access
     if (project.userId !== userId && !project.isPublic) {
       throw new Error('Access denied')
     }
@@ -122,7 +123,7 @@ export const getProjectStyleGuide = query({
 
 export const updateProject = mutation({
   args: {
-    projectId: v.id('projects'),  
+    projectId: v.id('projects'),
     sketchesData: v.any(),
     viewportData: v.optional(v.any()),
   },
@@ -130,7 +131,11 @@ export const updateProject = mutation({
     const project = await ctx.db.get(projectId)
     if (!project) throw new Error('Project not found')
 
-    const updateData: any = {
+    const updateData: {
+      sketchesData: unknown
+      lastModified: number
+      viewportData?: unknown
+    } = {
       sketchesData,
       lastModified: Date.now(),
     }
@@ -149,7 +154,7 @@ export const updateProject = mutation({
 
 export const updateProjectStyleGuide = mutation({
   args: {
-    projectId: v.id('projects'),  
+    projectId: v.id('projects'),
     styleGuide: v.any(),
   },
   handler: async (ctx, { projectId, styleGuide }) => {
@@ -182,4 +187,4 @@ export const markExportedWithAI = mutation({
     })
     return { success: true }
   },
-})
+})

@@ -40,7 +40,6 @@ const PromptWindow = () => {
         ? getAnnotationsOverBounds(shapes, selectedShape).length
         : 0
 
-    // @ts-ignore
     const { handleGenerateDesign, isGenerating } = useFrame(isPromptable ? selectedShape : undefined)
 
     const canSubmit = isPromptable && !isGenerating && (Boolean(inputValue.trim()) || annotationCount > 0)

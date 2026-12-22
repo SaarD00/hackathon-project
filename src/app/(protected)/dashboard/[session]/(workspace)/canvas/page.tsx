@@ -1,9 +1,7 @@
 import InfiniteCanvas from '@/components/canvas'
-import ProjectsProvider from '@/components/projects/list/provider'
 import ProjectProvider from '@/components/projects/provider'
-import { MoodBoardImagesQuery, ProjectQuery, ProjectsQuery, StyleGuideQuery } from '@/convex/query.config'
+import { MoodBoardImagesQuery, ProjectQuery, StyleGuideQuery } from '@/convex/query.config'
 import { MoodBoardImage } from '@/hooks/use-styles'
-import { StyleGuide } from '@/redux/api/style-guide'
 import ToolBar from '@/components/canvas/toolbar'
 import PromptWindow from '@/components/canvas/prompt-window'
 import ChatHistory from '@/components/canvas/chat-history'
@@ -20,11 +18,15 @@ const Page = async ({ searchParams }: CanvasProps) => {
 
     const existingStyleGuide = await StyleGuideQuery(projectId)
 
-    const style = existingStyleGuide.styleGuide._valueJSON as unknown as StyleGuide
+    type ToolBarProps = React.ComponentProps<typeof ToolBar>
+    const style = existingStyleGuide.styleGuide._valueJSON as {
+        colorSections?: ToolBarProps["colorGuide"]
+        typography?: ToolBarProps["typoGraphyGuide"]
+        typographySections?: ToolBarProps["typoGraphyGuide"]
+    } | null
 
     const colorGuide = style?.colorSections
-    // @ts-ignore
-    const typoGraphyGuide = style?.typography
+    const typoGraphyGuide = style?.typography ?? style?.typographySections
     console.log(typoGraphyGuide)
     const existingMoodBoardImages = await MoodBoardImagesQuery(projectId)
 
@@ -37,7 +39,7 @@ const Page = async ({ searchParams }: CanvasProps) => {
             </div>
         )
     }
-    const { projects, profile } = await ProjectQuery(projectId)
+    const { projects } = await ProjectQuery(projectId)
 
     return (
         <ProjectProvider initialProject={projects}>

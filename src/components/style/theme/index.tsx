@@ -1,5 +1,4 @@
 import { cn } from "@/lib/utils";
-import { ColorSwatch } from "../swatch";
 
 type Props = {
     title: string,
@@ -46,10 +45,15 @@ export const ColorTheme = ({ title, swatches, className }: Props) => {
     );
 };
 
-export const ThemeContent = ({ colorGuide }: { colorGuide: any }) => {
+type ColorSectionItem = {
+    title: string;
+    swatches: Props["swatches"];
+};
+
+export const ThemeContent = ({ colorGuide }: { colorGuide: Record<string, ColorSectionItem> | ColorSectionItem[] }) => {
     return (
         <div className="flex flex-col gap-8 px-2 pb-4">
-            {Object.values(colorGuide).map((section: any, index: number) => (
+            {Object.values(colorGuide).map((section, index: number) => (
                 <ColorTheme
                     key={index}
                     title={section.title}

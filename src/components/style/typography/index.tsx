@@ -1,8 +1,23 @@
 import { ChevronDown, Type } from 'lucide-react'
 import React from 'react'
 
+type TypographyStyleItem = {
+    name: string;
+    description?: string;
+    fontFamily?: string;
+    fontSize?: string | number;
+    fontWeight?: string | number;
+    lineHeight?: string | number;
+    letterSpacing?: string | number;
+}
+
+type TypographySectionItem = {
+    title?: string;
+    styles?: TypographyStyleItem[];
+}
+
 type Props = {
-    typographyGuide: any
+    typographyGuide?: TypographySectionItem[] | null
 }
 
 const StyleGuideTypography = ({ typographyGuide }: Props) => {
@@ -39,8 +54,8 @@ const StyleGuideTypography = ({ typographyGuide }: Props) => {
             </div>
 
             <div className='flex flex-col gap-3 px-2 pb-4'>
-                {typographyGuide.map((section: any) =>
-                    section.styles?.map((style: any, idx: number) => (
+                {typographyGuide.map((section) =>
+                    section.styles?.map((style, idx: number) => (
                         <div
                             key={`${section.title}-${idx}`}
                             className='flex flex-col gap-2 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.04] hover:bg-white/[0.04] hover:border-white/[0.08] transition-all group'

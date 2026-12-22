@@ -6,11 +6,7 @@ import StyleGuideMenu from './style-guide-menu'
 import { CircleHelp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-type Props = {
-    colorGuide: any;
-    typoGraphyGuide: any;
-    guideImages: any;
-}
+type Props = React.ComponentProps<typeof StyleGuideMenu>
 
 const ToolBar = ({ colorGuide, typoGraphyGuide, guideImages }: Props) => {
     return (

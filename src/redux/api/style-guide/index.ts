@@ -1,5 +1,4 @@
-import { MoodBoardImage } from "@/hooks/use-styles"
-import {  fetchBaseQuery } from "@reduxjs/toolkit/query"
+import { fetchBaseQuery } from "@reduxjs/toolkit/query"
 import { createApi } from "@reduxjs/toolkit/query/react"
 
 export interface ColorSwatch {
@@ -44,12 +43,8 @@ export interface typographySection {
 export interface StyleGuide {
     title: string;
     description: string;
-    colorSections: {
-
-    }
-    typographySections: {
-
-    }
+    colorSections: Record<string, ColorStyle>;
+    typographySections: Record<string, typographySection> | typographySection[];
 }
 
 export interface GenerateStyleGuideRequest {

@@ -91,7 +91,7 @@ export const useCanvas = () => {
   }, [hasEditableSelection]);
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
-  const touchRef = useRef<Map<Number, TouchPointer>>(new Map());
+  const touchRef = useRef<Map<number, TouchPointer>>(new Map());
   const draftShapeRef = useRef<DraftShape | null>(null);
   const freeDrawRef = useRef<Point[] | null>([]);
 
@@ -162,9 +162,7 @@ export const useCanvas = () => {
     return null;
   };
 
-  const isPointInShape = (point: Point, shape: any): boolean => {
-    const width = typeof shape.w === "number" ? shape.w : shape.width || 0;
-    const height = typeof shape.h === "number" ? shape.h : shape.height || 0;
+  const isPointInShape = (point: Point, shape: Shape): boolean => {
     switch (shape.type) {
       case "frame":
       case "rect":
@@ -342,7 +340,7 @@ export const useCanvas = () => {
                 };
               } else if (shape.type === "freedraw") {
                 initialShapePositionsRef.current[id] = {
-                  points: [...(shape as any).points],
+                  points: [...shape.points],
                 };
               }
             }
@@ -360,14 +358,14 @@ export const useCanvas = () => {
             };
           } else if (hitShape.type === "freedraw") {
             initialShapePositionsRef.current[hitShape.id] = {
-              points: [...(hitShape as any).points],
+              points: [...hitShape.points],
             };
           } else if (hitShape.type === "arrow" || hitShape.type === "line") {
             initialShapePositionsRef.current[hitShape.id] = {
-              startX: (hitShape as any).startX,
-              startY: (hitShape as any).startY,
-              endX: (hitShape as any).endX,
-              endY: (hitShape as any).endY,
+              startX: hitShape.startX,
+              startY: hitShape.startY,
+              endX: hitShape.endX,
+              endY: hitShape.endY,
             };
           } else if (hitShape.type === "text") {
             initialShapePositionsRef.current[hitShape.id] = {
@@ -657,7 +655,14 @@ export const useCanvas = () => {
   }, []);
 
   useEffect(() => {
-    const handleResizeStart = (e: any) => {
+    const handleResizeStart = (
+      event: Event
+    ) => {
+      const e = event as CustomEvent<{
+        shapeId: string;
+        corner: string;
+        bounds: { x: number; y: number; width: number; height: number };
+      }> & { clientX?: number; clientY?: number };
       const { shapeId, corner, bounds } = e.detail;
       isResizingRef.current = true;
       resizeDataRef.current = {
@@ -993,7 +998,6 @@ export const useFrame = (shape: Shape | undefined) => {
             ...generateUIPosition,
             id: targetGeneratedUIId,
             uiSpecData: null,
-            // @ts-ignore
             sourceFrameId: shape.sourceFrameId || shape.id,
           }),
         );

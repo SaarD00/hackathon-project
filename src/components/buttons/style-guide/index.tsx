@@ -1,11 +1,11 @@
 "use client"
 
 import { Button } from '@/components/ui/button'
-import { useStyleGuide } from '@/hooks/use-styles'
+import { MoodBoardImage, useStyleGuide } from '@/hooks/use-styles'
 import { Loader2, Sparkles } from 'lucide-react'
 import React from 'react'
 type Props = {
-  images: any[],
+  images: MoodBoardImage[],
   fileInputRef: React.RefObject<HTMLInputElement | null>
   projectId: string
 }

@@ -1,10 +1,8 @@
 "use client"
 
 import { addProject, createProjectFailure, createProjectStart, createProjectSuccess } from "@/redux/slice/projects"
-import { useAppDispatch } from "@/redux/store"
+import { useAppDispatch, useAppSelector } from "@/redux/store"
 import { fetchMutation } from "convex/nextjs"
-import { stat } from "fs"
-import { useSelector } from "react-redux"
 import { toast } from "sonner"
 import { api } from "../../convex/_generated/api"
 import { Id } from "../../convex/_generated/dataModel"
@@ -12,12 +10,9 @@ import { Id } from "../../convex/_generated/dataModel"
 
 export const useProjectCreation = () => {
     const dispatch = useAppDispatch()
-    // @ts-ignore
-    const user = useSelector((state) => state.profile)
-    // @ts-ignore
-    const projectState = useSelector((state) => state.projects)
-    // @ts-ignore
-    const shapesState = useSelector((state) => state.shapes)
+    const user = useAppSelector((state) => state.profile) as { id?: string; user?: unknown } | null
+    const projectState = useAppSelector((state) => state.projects)
+    const shapesState = useAppSelector((state) => state.shapes)
 
     const createProject = async (name?: string) => {
         if (!user?.id) {
@@ -58,6 +53,6 @@ export const useProjectCreation = () => {
         isCreating: projectState.isCreating,
         projects: projectState.projects,
         projectsTotal: projectState.total,
-        canCreate: !!user.user,
+        canCreate: !!user?.user,
     }
 }
