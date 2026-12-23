@@ -1,15 +1,15 @@
 <div align="center">
   <br />
-  <h1>Drawply</h1>
+  <h1>Samsaar</h1>
   <p>
-    <strong>The Infinity Canvas for Product Teams.</strong>
+    <strong>Your ideas, in moments.</strong>
   </p>
   <br />
 </div>
 
 ## 🌟 Overview
 
-**Drawply** is a website that allows users to utilize generative AI to transform their ideas into production-grade UI in seconds. It also offers an infinite canvas for creators to seamlessly iterate and build their next big idea.
+**Samsaar** is a website that allows users to utilize generative AI to transform their ideas into production-grade UI in seconds. It also offers an infinite canvas for creators to seamlessly iterate and build their next big idea.
 
 ## ✨ Key Features
 
@@ -132,7 +132,7 @@ yarn dev
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to experience Drawply.
+Open [http://localhost:3000](http://localhost:3000) with your browser to experience Samsaar.
 
 ## 📁 Key File Structure
 

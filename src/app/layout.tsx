@@ -9,6 +9,7 @@ import ReduxProvider from "@/redux/provider";
 import { ProfileQuery } from "@/convex/query.config";
 import { ConvexUserRaw, normalizeProfile } from "@/types/user";
 
+
 const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
@@ -33,26 +34,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: {
-    default: "Drawply — The Infinity Canvas for Product Teams",
-    template: "%s | Drawply",
-  },
-  applicationName: "Drawply",
-  description:
-    "Design visually, generate production-ready code instantly. Drawply bridges the gap between layout and code with zero friction.",
-  openGraph: {
-    title: "Drawply — The Infinity Canvas for Product Teams",
-    description:
-      "Design visually, generate production-ready code instantly. Drawply bridges the gap between layout and code with zero friction.",
-    siteName: "Drawply",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Drawply — The Infinity Canvas for Product Teams",
-    description:
-      "Design visually, generate production-ready code instantly. Drawply bridges the gap between layout and code with zero friction.",
-  },
+  title: "Samsaar",
+  description: "Your ideas , in moments",
 };
 
 export default async function RootLayout({

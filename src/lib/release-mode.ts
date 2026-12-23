@@ -1,19 +1,21 @@
-export type AppReleaseMode = "app" | "waitlist";
+export type AppReleaseMode = "waitlist" | "app";
 
 /**
- * Branch-level default release mode:
- * - On `dev` (and `main`), keep "app" so the full workspace runs locally.
- * - On `prod`, set DEFAULT_RELEASE_MODE to "waitlist" so production shows Coming Soon + Waitlist.
+ * Controls whether the deployment runs in public Waitlist Mode or full App Mode.
  *
- * Can be overridden at build/runtime via NEXT_PUBLIC_APP_MODE ("waitlist" | "app").
+ * Set `NEXT_PUBLIC_APP_MODE=waitlist` in Vercel / `.env.local` to deploy the
+ * waitlist landing experience and gate auth/dashboard routes.
+ * Set `NEXT_PUBLIC_APP_MODE=app` (or leave unset) for the full Drawply app.
  */
-export const DEFAULT_RELEASE_MODE: AppReleaseMode = "app";
-
-export function getAppReleaseMode(): AppReleaseMode {
-  const envMode = process.env.NEXT_PUBLIC_APP_MODE?.trim().toLowerCase();
-  if (envMode === "waitlist") return "waitlist";
-  if (envMode === "app") return "app";
-  return DEFAULT_RELEASE_MODE;
+export function getAppMode(): AppReleaseMode {
+  const raw = (process.env.NEXT_PUBLIC_APP_MODE ?? "app").trim().toLowerCase();
+  return raw === "waitlist" ? "waitlist" : "app";
 }
 
-export const IS_WAITLIST_MODE = getAppReleaseMode() === "waitlist";
+export function isWaitlistMode(): boolean {
+  return getAppMode() === "waitlist";
+}
+
+export function isAppMode(): boolean {
+  return getAppMode() === "app";
+}

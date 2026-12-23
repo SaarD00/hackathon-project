@@ -11,59 +11,57 @@ export const join = mutation({
     source: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const email = args.email.trim().toLowerCase();
-    if (!email || email.length > 160 || !EMAIL_REGEX.test(email)) {
+    const normalizedEmail = args.email.trim().toLowerCase();
+    if (!normalizedEmail || normalizedEmail.length > 254 || !EMAIL_REGEX.test(normalizedEmail)) {
       throw new Error("Please enter a valid email address.");
+    }
+
+    const existing = await ctx.db
+      .query("waitlist")
+      .withIndex("by_email", (q) => q.eq("email", normalizedEmail))
+      .first();
+
+    const allEntries = await ctx.db
+      .query("waitlist")
+      .withIndex("by_createdAt")
+      .collect();
+
+    if (existing) {
+      const idx = allEntries.findIndex((entry) => entry._id === existing._id);
+      return {
+        ok: true as const,
+        alreadyJoined: true,
+        position: idx >= 0 ? idx + 1 : allEntries.length,
+        total: allEntries.length,
+      };
     }
 
     const cleanName = args.name?.trim().slice(0, 80) || undefined;
     const cleanRole = args.role?.trim().slice(0, 60) || undefined;
-    const cleanSource = args.source?.trim().slice(0, 60) || "prod-waitlist";
-
-    const existing = await ctx.db
-      .query("waitlist")
-      .withIndex("by_email", (q) => q.eq("email", email))
-      .first();
-
-    if (existing) {
-      if ((cleanName && !existing.name) || (cleanRole && !existing.role)) {
-        await ctx.db.patch(existing._id, {
-          ...(cleanName ? { name: cleanName } : {}),
-          ...(cleanRole ? { role: cleanRole } : {}),
-        });
-      }
-      const ahead = await ctx.db
-        .query("waitlist")
-        .withIndex("by_createdAt", (q) => q.lte("createdAt", existing.createdAt))
-        .collect();
-      return {
-        status: "already_joined" as const,
-        position: Math.max(1, ahead.length),
-      };
-    }
+    const cleanSource = args.source?.trim().slice(0, 40) || "landing";
 
     await ctx.db.insert("waitlist", {
-      email,
+      email: normalizedEmail,
       name: cleanName,
       role: cleanRole,
       source: cleanSource,
       createdAt: Date.now(),
     });
 
-    const all = await ctx.db.query("waitlist").collect();
+    const total = allEntries.length + 1;
     return {
-      status: "joined" as const,
-      position: all.length,
+      ok: true as const,
+      alreadyJoined: false,
+      position: total,
+      total,
     };
   },
 });
 
-export const getStats = query({
+export const getCount = query({
   args: {},
   handler: async (ctx) => {
     const entries = await ctx.db.query("waitlist").collect();
-    return {
-      count: entries.length,
-    };
+    return { count: entries.length };
   },
 });

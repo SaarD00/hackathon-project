@@ -5,7 +5,7 @@ import Link from "next/link";
 import WorkflowSection from "./WorkflowSection";
 import TestimonialsSection from "./TestimonialsSection";
 import WaitlistForm from "./WaitlistForm";
-import { IS_WAITLIST_MODE } from "@/lib/release-mode";
+import { isWaitlistMode } from "@/lib/release-mode";
 
 function handleSpotlightMove(e: React.MouseEvent<HTMLElement>) {
   const rect = e.currentTarget.getBoundingClientRect();
@@ -316,16 +316,16 @@ export default function BentoSections() {
 
           <div className="relative z-10 max-w-2xl mx-auto flex flex-col items-center">
             <h2 className="font-dp-headline text-[30px] leading-[36px] tracking-[-0.03em] sm:text-[42px] sm:leading-[48px] font-semibold text-metallic text-balance">
-              {IS_WAITLIST_MODE ? "Get early access to Drawply." : "Built for the future of UI engineering."}
+              Built for the future of UI engineering.
             </h2>
             <p className="font-dp-body text-[15px] leading-[24px] sm:text-[16px] sm:leading-[26px] text-[#8E92A4] text-pretty mt-4 max-w-lg">
-              {IS_WAITLIST_MODE
-                ? "We're onboarding founding design and engineering teams every week. Join the waitlist to claim your workspace."
+              {isWaitlistMode()
+                ? "Reserve your spot for early access—we’re onboarding product teams and solo builders every week."
                 : "Start your first project on the Drawply canvas in seconds—free for individuals and small product teams."}
             </p>
-            {IS_WAITLIST_MODE ? (
-              <div className="w-full mt-8">
-                <WaitlistForm source="footer-cta" compact />
+            {isWaitlistMode() ? (
+              <div className="mt-8 w-full flex justify-center">
+                <WaitlistForm source="footer" />
               </div>
             ) : (
               <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mt-8 w-full sm:w-auto">

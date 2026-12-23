@@ -6,7 +6,7 @@ import InfinityLoopSvg from "./InfinityLoopSvg";
 import DrawplyLogo from "./DrawplyLogo";
 import BentoSections from "./BentoSections";
 import WaitlistForm from "./WaitlistForm";
-import { IS_WAITLIST_MODE } from "@/lib/release-mode";
+import { isWaitlistMode } from "@/lib/release-mode";
 
 const CANVAS_TOOLS = [
   { id: "select", label: "Select tool", icon: "arrow_selector_tool" },
@@ -19,11 +19,19 @@ const CANVAS_TOOLS = [
 ] as const;
 
 export default function LandingPage() {
-  const isWaitlist = IS_WAITLIST_MODE;
+  const waitlistMode = isWaitlistMode();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<string>("select");
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
   const [zoom, setZoom] = useState<number>(67);
+
+  const focusWaitlistInput = () => {
+    const el = document.getElementById("waitlist-hero-email") as HTMLInputElement | null;
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      window.setTimeout(() => el.focus({ preventScroll: true }), 260);
+    }
+  };
 
   const price = billingCycle === "monthly" ? 49 : 39;
 
@@ -79,20 +87,16 @@ export default function LandingPage() {
             </a>
           </nav>
 
-          {/* Auth Actions or Waitlist CTA + Mobile Toggle */}
+          {/* Auth Actions + Mobile Toggle */}
           <div className="flex items-center gap-2 shrink-0">
-            {isWaitlist ? (
-              <a
-                href="#waitlist"
-                className="dp-grad-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BD0FF]"
+            {waitlistMode ? (
+              <button
+                type="button"
+                onClick={focusWaitlistInput}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-[#C3C0FF]/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] text-white font-dp-label text-[13px] leading-[18px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BD0FF] transition-colors duration-[120ms] ease-out whitespace-nowrap cursor-pointer"
               >
-                <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#090A18] hover:bg-[#131530] text-white font-dp-label text-[13px] leading-[18px] font-medium transition-colors duration-[120ms] ease-out whitespace-nowrap">
-                  <span>Join Waitlist</span>
-                  <span className="material-symbols-outlined text-[#C3C0FF]" style={{ fontSize: 15 }} aria-hidden="true">
-                    arrow_forward
-                  </span>
-                </span>
-              </a>
+                <span>Join Waitlist</span>
+              </button>
             ) : (
               <>
                 <Link
@@ -156,7 +160,7 @@ export default function LandingPage() {
             <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#090A18]/95 text-[#E4E1EE]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#7BD0FF] animate-pulse" aria-hidden="true" />
               <span className="font-dp-code text-[12px] leading-[16px] tracking-[0.02em] font-medium text-[#E4E1EE]">
-                {isWaitlist ? "Coming Soon · Private Beta" : "Drawply is now available"}
+                {waitlistMode ? "Early Access · Waitlist Open" : "Drawply is now available"}
               </span>
             </span>
           </span>
@@ -175,15 +179,13 @@ export default function LandingPage() {
 
           {/* Hero Subtitle */}
           <p className="font-dp-body text-[15px] leading-[24px] sm:text-[18px] sm:leading-[28px] tracking-[-0.01em] font-normal text-[#8E92A4] text-pretty max-w-xl mt-1">
-            {isWaitlist
-              ? "Launching soon. Reserve your spot in our private beta — design visually and generate production React with zero friction."
-              : "Design visually, generate production-ready code instantly. Drawply bridges layout and React with zero friction."}
+            Design visually, generate production-ready code instantly. Drawply bridges layout and React with zero friction.
           </p>
 
-          {/* Hero CTAs or Waitlist Registration */}
-          {isWaitlist ? (
-            <div className="w-full mt-8 scroll-mt-24">
-              <WaitlistForm id="waitlist" source="hero" />
+          {/* Hero CTAs */}
+          {waitlistMode ? (
+            <div id="waitlist" className="mt-8 w-full flex justify-center">
+              <WaitlistForm source="hero" inputId="waitlist-hero-email" />
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-3.5 mt-8 w-full sm:w-auto">
