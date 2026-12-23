@@ -33,8 +33,26 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Samsaar",
-  description: "Your ideas , in moments",
+  title: {
+    default: "Drawply — The Infinity Canvas for Product Teams",
+    template: "%s | Drawply",
+  },
+  applicationName: "Drawply",
+  description:
+    "Design visually, generate production-ready code instantly. Drawply bridges the gap between layout and code with zero friction.",
+  openGraph: {
+    title: "Drawply — The Infinity Canvas for Product Teams",
+    description:
+      "Design visually, generate production-ready code instantly. Drawply bridges the gap between layout and code with zero friction.",
+    siteName: "Drawply",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Drawply — The Infinity Canvas for Product Teams",
+    description:
+      "Design visually, generate production-ready code instantly. Drawply bridges the gap between layout and code with zero friction.",
+  },
 };
 
 export default async function RootLayout({
