@@ -20,6 +20,7 @@
     "@hookform/resolvers": "^5.2.2",
     "@inngest/realtime": "^0.3.1",
     "@reduxjs/toolkit": "^2.8.2",
+    "@vercel/analytics": "^2.0.1",
     "@webprodigies/flute": "^0.1.2",
     "ai": "^6.0.202",
     "class-variance-authority": "^0.7.1",
