@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import WorkflowSection from "./WorkflowSection";
 import TestimonialsSection from "./TestimonialsSection";
+import WaitlistForm from "./WaitlistForm";
+import { IS_WAITLIST_MODE } from "@/lib/release-mode";
 
 function handleSpotlightMove(e: React.MouseEvent<HTMLElement>) {
   const rect = e.currentTarget.getBoundingClientRect();
@@ -314,30 +316,38 @@ export default function BentoSections() {
 
           <div className="relative z-10 max-w-2xl mx-auto flex flex-col items-center">
             <h2 className="font-dp-headline text-[30px] leading-[36px] tracking-[-0.03em] sm:text-[42px] sm:leading-[48px] font-semibold text-metallic text-balance">
-              Built for the future of UI engineering.
+              {IS_WAITLIST_MODE ? "Get early access to Drawply." : "Built for the future of UI engineering."}
             </h2>
             <p className="font-dp-body text-[15px] leading-[24px] sm:text-[16px] sm:leading-[26px] text-[#8E92A4] text-pretty mt-4 max-w-lg">
-              Start your first project on the Drawply canvas in seconds—free for individuals and small product teams.
+              {IS_WAITLIST_MODE
+                ? "We're onboarding founding design and engineering teams every week. Join the waitlist to claim your workspace."
+                : "Start your first project on the Drawply canvas in seconds—free for individuals and small product teams."}
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mt-8 w-full sm:w-auto">
-              <Link
-                href="/auth/sign-up"
-                className="dp-grad-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BD0FF] w-full sm:w-auto"
-              >
-                <span className="w-full inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-[#090A18] hover:bg-[#11132A] text-white font-dp-label text-[14px] leading-[20px] font-medium transition-colors duration-[120ms] ease-out">
-                  <span>Get Started</span>
-                  <span className="material-symbols-outlined text-[#C3C0FF]" style={{ fontSize: 18 }} aria-hidden="true">
-                    arrow_forward
+            {IS_WAITLIST_MODE ? (
+              <div className="w-full mt-8">
+                <WaitlistForm source="footer-cta" compact />
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mt-8 w-full sm:w-auto">
+                <Link
+                  href="/auth/sign-up"
+                  className="dp-grad-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BD0FF] w-full sm:w-auto"
+                >
+                  <span className="w-full inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-[#090A18] hover:bg-[#11132A] text-white font-dp-label text-[14px] leading-[20px] font-medium transition-colors duration-[120ms] ease-out">
+                    <span>Get Started</span>
+                    <span className="material-symbols-outlined text-[#C3C0FF]" style={{ fontSize: 18 }} aria-hidden="true">
+                      arrow_forward
+                    </span>
                   </span>
-                </span>
-              </Link>
-              <a
-                href="#canvas-demo"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-[#E4E1EE] font-dp-label text-[14px] leading-[20px] font-medium border border-white/[0.1] transition-colors duration-[120ms] ease-out w-full sm:w-auto"
-              >
-                <span>Explore Canvas</span>
-              </a>
-            </div>
+                </Link>
+                <a
+                  href="#canvas-demo"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-[#E4E1EE] font-dp-label text-[14px] leading-[20px] font-medium border border-white/[0.1] transition-colors duration-[120ms] ease-out w-full sm:w-auto"
+                >
+                  <span>Explore Canvas</span>
+                </a>
+              </div>
+            )}
           </div>
         </section>
 

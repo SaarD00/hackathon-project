@@ -112,6 +112,16 @@ const schema = defineSchema({
     expiresAt: v.number(),
   }).index("by_bucketKey", ["bucketKey"]),
 
+  waitlist: defineTable({
+    email: v.string(),
+    name: v.optional(v.string()),
+    role: v.optional(v.string()),
+    source: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_email", ["email"])
+    .index("by_createdAt", ["createdAt"]),
+
 });
  
 export default schema;

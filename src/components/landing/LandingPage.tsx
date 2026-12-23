@@ -5,6 +5,8 @@ import Link from "next/link";
 import InfinityLoopSvg from "./InfinityLoopSvg";
 import DrawplyLogo from "./DrawplyLogo";
 import BentoSections from "./BentoSections";
+import WaitlistForm from "./WaitlistForm";
+import { IS_WAITLIST_MODE } from "@/lib/release-mode";
 
 const CANVAS_TOOLS = [
   { id: "select", label: "Select tool", icon: "arrow_selector_tool" },
@@ -17,6 +19,7 @@ const CANVAS_TOOLS = [
 ] as const;
 
 export default function LandingPage() {
+  const isWaitlist = IS_WAITLIST_MODE;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<string>("select");
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
@@ -76,20 +79,36 @@ export default function LandingPage() {
             </a>
           </nav>
 
-          {/* Auth Actions + Mobile Toggle */}
+          {/* Auth Actions or Waitlist CTA + Mobile Toggle */}
           <div className="flex items-center gap-2 shrink-0">
-            <Link
-              href="/auth/sign-in"
-              className="px-3 py-1.5 rounded-full font-dp-label text-[13px] leading-[18px] font-medium text-[#A4A8B8] hover:text-white transition-colors duration-[120ms] ease-out whitespace-nowrap"
-            >
-              Log in
-            </Link>
-            <Link
-              href="/auth/sign-up"
-              className="inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] text-white font-dp-label text-[13px] leading-[18px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BD0FF] transition-colors duration-[120ms] ease-out whitespace-nowrap"
-            >
-              Sign up
-            </Link>
+            {isWaitlist ? (
+              <a
+                href="#waitlist"
+                className="dp-grad-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BD0FF]"
+              >
+                <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#090A18] hover:bg-[#131530] text-white font-dp-label text-[13px] leading-[18px] font-medium transition-colors duration-[120ms] ease-out whitespace-nowrap">
+                  <span>Join Waitlist</span>
+                  <span className="material-symbols-outlined text-[#C3C0FF]" style={{ fontSize: 15 }} aria-hidden="true">
+                    arrow_forward
+                  </span>
+                </span>
+              </a>
+            ) : (
+              <>
+                <Link
+                  href="/auth/sign-in"
+                  className="px-3 py-1.5 rounded-full font-dp-label text-[13px] leading-[18px] font-medium text-[#A4A8B8] hover:text-white transition-colors duration-[120ms] ease-out whitespace-nowrap"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/auth/sign-up"
+                  className="inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] text-white font-dp-label text-[13px] leading-[18px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BD0FF] transition-colors duration-[120ms] ease-out whitespace-nowrap"
+                >
+                  Sign up
+                </Link>
+              </>
+            )}
             <button
               type="button"
               aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
@@ -137,7 +156,7 @@ export default function LandingPage() {
             <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#090A18]/95 text-[#E4E1EE]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#7BD0FF] animate-pulse" aria-hidden="true" />
               <span className="font-dp-code text-[12px] leading-[16px] tracking-[0.02em] font-medium text-[#E4E1EE]">
-                Drawply is now available
+                {isWaitlist ? "Coming Soon · Private Beta" : "Drawply is now available"}
               </span>
             </span>
           </span>
@@ -156,30 +175,38 @@ export default function LandingPage() {
 
           {/* Hero Subtitle */}
           <p className="font-dp-body text-[15px] leading-[24px] sm:text-[18px] sm:leading-[28px] tracking-[-0.01em] font-normal text-[#8E92A4] text-pretty max-w-xl mt-1">
-            Design visually, generate production-ready code instantly. Drawply bridges layout and React with zero friction.
+            {isWaitlist
+              ? "Launching soon. Reserve your spot in our private beta — design visually and generate production React with zero friction."
+              : "Design visually, generate production-ready code instantly. Drawply bridges layout and React with zero friction."}
           </p>
 
-          {/* Hero CTAs */}
-          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-3.5 mt-8 w-full sm:w-auto">
-            <Link
-              href="/auth/sign-up"
-              className="dp-grad-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BD0FF] w-full sm:w-auto"
-            >
-              <span className="w-full inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-[#090A18] hover:bg-[#11132A] text-white font-dp-label text-[14px] leading-[20px] font-medium transition-colors duration-[120ms] ease-out">
-                <span>Get Started</span>
-                <span className="material-symbols-outlined text-[#C3C0FF]" style={{ fontSize: 18 }} aria-hidden="true">
-                  arrow_forward
+          {/* Hero CTAs or Waitlist Registration */}
+          {isWaitlist ? (
+            <div className="w-full mt-8 scroll-mt-24">
+              <WaitlistForm id="waitlist" source="hero" />
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-3.5 mt-8 w-full sm:w-auto">
+              <Link
+                href="/auth/sign-up"
+                className="dp-grad-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BD0FF] w-full sm:w-auto"
+              >
+                <span className="w-full inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-[#090A18] hover:bg-[#11132A] text-white font-dp-label text-[14px] leading-[20px] font-medium transition-colors duration-[120ms] ease-out">
+                  <span>Get Started</span>
+                  <span className="material-symbols-outlined text-[#C3C0FF]" style={{ fontSize: 18 }} aria-hidden="true">
+                    arrow_forward
+                  </span>
                 </span>
-              </span>
-            </Link>
+              </Link>
 
-            <a
-              href="#how-it-works"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-[#E4E1EE] font-dp-label text-[14px] leading-[20px] font-medium border border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BD0FF] transition-colors duration-[120ms] ease-out w-full sm:w-auto"
-            >
-              <span>View Documentation</span>
-            </a>
-          </div>
+              <a
+                href="#how-it-works"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-[#E4E1EE] font-dp-label text-[14px] leading-[20px] font-medium border border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7BD0FF] transition-colors duration-[120ms] ease-out w-full sm:w-auto"
+              >
+                <span>View Documentation</span>
+              </a>
+            </div>
+          )}
         </section>
 
         {/* 3D ANIMATED DRAWPLY APP SHOWCASE */}
