@@ -7,11 +7,19 @@ const schema = defineSchema({
   // Your other tables...
   subscriptions: defineTable({
     userId: v.id('users'),
-    polarCustomerId: v.string(),
-    polarSubscriptionId: v.string(),
+    polarCustomerId: v.optional(v.string()),
+    polarSubscriptionId: v.optional(v.string()),
     productId: v.optional(v.string()),
     priceId: v.optional(v.string()),
-    planCode: v.optional(v.string()),
+    planCode: v.optional(
+      v.union(
+        v.literal("free"),
+        v.literal("creator"),
+        v.literal("pro"),
+        v.literal("studio"),
+        v.string()
+      )
+    ),
     status: v.string(),
     currentPeriodEnd: v.optional(v.number()),
     trialEndsAt: v.optional(v.number()),
@@ -20,11 +28,15 @@ const schema = defineSchema({
     seats: v.optional(v.number()),
     metadata: v.optional(v.any()),
     creditsBalance: v.number(),
+    topUpBalance: v.optional(v.number()),
     creditsGrantPerPeriod: v.number(),
     creditsRolloverLimit: v.number(),
     lastGrantCursor: v.optional(v.string()),
-  }).index("by_userId", ["userId"])
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_userId", ["userId"])
     .index("by_polarSubscriptionId", ["polarSubscriptionId"])
+    .index("by_polarCustomerId", ["polarCustomerId"])
     .index("by_status", ["status"]),
     
   credits_ledger: defineTable({
@@ -39,6 +51,28 @@ const schema = defineSchema({
   .index('by_subscriptionId', ['subscriptionId'])
   .index("by_userId", ["userId"])
   .index("by_idempotencyKey", ["idempotencyKey"]),
+
+  creditsLedger: defineTable({
+    userId: v.id("users"),
+    subscriptionId: v.optional(v.id("subscriptions")),
+    amount: v.number(),
+    deltaMonthly: v.number(),
+    deltaTopUp: v.number(),
+    type: v.union(
+      v.literal("grant"),
+      v.literal("topup"),
+      v.literal("consume"),
+      v.literal("settle"),
+      v.literal("refund"),
+      v.literal("revoke")
+    ),
+    reason: v.optional(v.string()),
+    idempotencyKey: v.string(),
+    meta: v.optional(v.any()),
+    createdAt: v.number(),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_idempotencyKey", ["idempotencyKey"]),
 
   projects: defineTable({
     userId: v.id("users"),

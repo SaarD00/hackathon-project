@@ -1,15 +1,34 @@
+import type { Metadata } from "next";
 import React from "react";
 import Link from "next/link";
 import DrawplyLogo from "@/components/landing/DrawplyLogo";
 import InfinityLoopSvg from "@/components/landing/InfinityLoopSvg";
 import WaitlistForm from "@/components/landing/WaitlistForm";
 import { isWaitlistMode } from "@/lib/release-mode";
+import { SITE_NAME } from "@/lib/seo";
 import "../landing.css";
 
-export const metadata = {
-  title: "Join the Drawply Waitlist",
+export const metadata: Metadata = {
+  title: "Join the Waitlist",
   description:
-    "Reserve early access to Drawply — the infinite AI canvas for product teams.",
+    "Reserve early access to Drawply — the infinite AI canvas for product teams to sketch wireframes and export clean React & HTML.",
+  alternates: {
+    canonical: "/waitlist",
+  },
+  openGraph: {
+    type: "website",
+    url: "/waitlist",
+    siteName: SITE_NAME,
+    title: "Join the Drawply Waitlist",
+    description:
+      "Reserve early access to Drawply — the infinite AI canvas for product teams.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Join the Drawply Waitlist",
+    description:
+      "Reserve early access to Drawply — the infinite AI canvas for product teams.",
+  },
 };
 
 export default function WaitlistPage() {

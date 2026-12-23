@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import React, { useEffect, useRef, useState } from "react";
 import { Id } from "../../../convex/_generated/dataModel";
 import { api } from "../../../convex/_generated/api";
-import { ArrowUpRight, CreditCard, ExternalLink, Frame, LogOut, Palette, X } from "lucide-react";
+import { ArrowUpRight, CreditCard, ExternalLink, Frame, LogOut, Palette, Sparkles, X } from "lucide-react";
 import { useAppSelector } from "@/redux/store";
 import CreateProject from "../buttons/project";
 import ExportProject from "../buttons/export";
@@ -14,6 +14,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import { useDashboardSearchQuery } from "@/lib/dashboard-search";
 import { useAuth } from "@/hooks/use-auth";
 import DrawplyLogo from "../landing/DrawplyLogo";
+import {
+    formatCompactDisplayCredits,
+    formatDisplayCredits,
+} from "@/lib/billing/credit-display";
 
 const Navbar = () => {
     const params = useSearchParams();
@@ -34,6 +38,7 @@ const Navbar = () => {
         api.projects.getProject,
         projectId ? { projectId: projectId as Id<"projects"> } : "skip",
     );
+    const creditBalance = useQuery(api.subscription.getCreditBalance, {});
 
     useEffect(() => {
         if (!isDashboardHome) return;
@@ -187,8 +192,110 @@ const Navbar = () => {
                     </div>
                 )}
 
-                {/* Primary CTA + Monogram Avatar */}
+                {/* Primary CTA + Credits Badge + Monogram Avatar */}
                 <div className="pointer-events-auto flex items-center gap-2.5 shrink-0">
+                    {creditBalance && (
+                        <div className="relative group/credits">
+                            <Link
+                                href="/billing"
+                                aria-label={`Credits: ${formatDisplayCredits(creditBalance.total)} available (${formatDisplayCredits(creditBalance.monthlyCredits)} monthly, ${formatDisplayCredits(creditBalance.topUpCredits)} top-up)`}
+                                className="relative overflow-hidden inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-[#11111A]/88 hover:bg-[#171724]/95 border border-white/[0.09] hover:border-[#C3C0FF]/35 backdrop-blur-2xl shadow-[0_8px_24px_-10px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.08)] text-[11.5px] font-mono font-medium tabular-nums text-[#F2F1FA] transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C3C0FF]/40"
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute inset-x-2.5 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
+                                />
+                                <Sparkles className="w-3 h-3 shrink-0 text-[#C3C0FF]/90" />
+                                <span className="tracking-[-0.01em]">
+                                    {formatCompactDisplayCredits(creditBalance.total)}
+                                </span>
+                            </Link>
+
+                            {/* Minimalist glass breakdown popover */}
+                            <div
+                                role="tooltip"
+                                className="pointer-events-none opacity-0 translate-y-1.5 scale-[0.98] group-hover/credits:opacity-100 group-hover/credits:translate-y-0 group-hover/credits:scale-100 group-focus-within/credits:opacity-100 group-focus-within/credits:translate-y-0 group-focus-within/credits:scale-100 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] origin-top-right absolute right-0 mt-2.5 w-56 overflow-hidden rounded-[16px] p-3.5 bg-[#0E0E17]/95 border border-white/[0.09] backdrop-blur-2xl shadow-[0_24px_56px_-16px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.08)] z-50 text-[12px]"
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#C3C0FF]/40 to-transparent"
+                                />
+
+                                <div className="flex items-center justify-between">
+                                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium capitalize text-[#918FA1]">
+                                        <span
+                                            className={`w-1.5 h-1.5 rounded-full ${
+                                                creditBalance.plan === "free"
+                                                    ? "bg-[#918FA1]"
+                                                    : "bg-[#7BD0FF]"
+                                            }`}
+                                        />
+                                        {creditBalance.plan}
+                                    </span>
+                                    <span className="text-[10.5px] font-mono text-[#918FA1]/80">
+                                        {creditBalance.total > 0
+                                            ? "Active"
+                                            : "Empty"}
+                                    </span>
+                                </div>
+
+                                <div className="mt-2 flex items-baseline gap-1.5">
+                                    <span className="text-[22px] leading-none font-semibold tracking-[-0.03em] tabular-nums text-[#F4F3FA]">
+                                        {formatDisplayCredits(creditBalance.total)}
+                                    </span>
+                                    <span className="text-[11.5px] text-[#918FA1]">
+                                        credits left
+                                    </span>
+                                </div>
+
+                                {/* Slim monthly capacity indicator */}
+                                <div className="mt-3 h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                                    <div
+                                        className="h-full rounded-full bg-gradient-to-r from-[#6366F1] via-[#C3C0FF] to-[#7BD0FF] transition-all duration-300"
+                                        style={{
+                                            width: `${
+                                                creditBalance.rolloverLimit > 0
+                                                    ? Math.max(
+                                                          creditBalance.monthlyCredits > 0 ? 4 : 0,
+                                                          Math.min(
+                                                              100,
+                                                              Math.round(
+                                                                  (creditBalance.monthlyCredits /
+                                                                      creditBalance.rolloverLimit) *
+                                                                      100
+                                                              )
+                                                          )
+                                                      )
+                                                    : 0
+                                            }%`,
+                                        }}
+                                    />
+                                </div>
+
+                                <div className="mt-3 pt-2.5 border-t border-white/[0.06] space-y-1.5 text-[11.5px]">
+                                    <div className="flex items-center justify-between text-[#C7C4D8]">
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-[#C3C0FF]/80" />
+                                            Monthly
+                                        </span>
+                                        <span className="font-mono tabular-nums text-[#E4E1EE]">
+                                            {formatDisplayCredits(creditBalance.monthlyCredits)} cr
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between text-[#C7C4D8]">
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-[#7BD0FF]/80" />
+                                            Top-up
+                                        </span>
+                                        <span className="font-mono tabular-nums text-[#7BD0FF]">
+                                            {formatDisplayCredits(creditBalance.topUpCredits)} cr
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     {hasCanvas ? <ExportProject /> : <CreateProject />}
 
                     <div className="relative" ref={menuRef}>

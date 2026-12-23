@@ -22,6 +22,7 @@ import type * as moodboard from "../moodboard.js";
 import type * as projects from "../projects.js";
 import type * as subscription from "../subscription.js";
 import type * as user from "../user.js";
+import type * as users from "../users.js";
 import type * as waitlist from "../waitlist.js";
 
 /**
@@ -42,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   projects: typeof projects;
   subscription: typeof subscription;
   user: typeof user;
+  users: typeof users;
   waitlist: typeof waitlist;
 }>;
 export declare const api: FilterApi<

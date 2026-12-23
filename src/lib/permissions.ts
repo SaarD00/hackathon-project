@@ -1,14 +1,21 @@
 export const isByPassRoutes = [
   "/api/polar/webhook",
+  "/api/billing/webhook",
   "/api/inngest(.*)",
   "/api/waitlist(.*)",
   "/api/auth",
   "/convex(.*)",
   "/waitlist",
+  "/robots.txt",
+  "/sitemap.xml",
+  "/manifest.webmanifest",
+  "/opengraph-image",
+  "/twitter-image",
 ];
 
 export const isProtectedRoutes = [
   "/dashboard(.*)",
+  "/billing(.*)",
 ];
 
 export const isPublicRoutes = [

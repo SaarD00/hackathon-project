@@ -236,13 +236,16 @@ const ExportProject = () => {
 
             const res = await fetch('/api/export', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-request-id': crypto.randomUUID(),
+                },
                 body: JSON.stringify({ projectId, pages })
             })
 
             if (!res.ok) {
                 const errData = await res.json().catch(() => ({}))
-                throw new Error(errData.error || "Failed to export with AI")
+                throw new Error(errData.details || errData.error || "Failed to export with AI")
             }
 
             const data = await res.json()

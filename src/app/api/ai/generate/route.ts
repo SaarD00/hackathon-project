@@ -3,7 +3,16 @@ import { convexAuthNextjsToken } from "@convex-dev/auth/nextjs/server";
 import { StyleGuideQuery } from "@/convex/query.config";
 import { runDesignToCodePipeline } from "@/lib/ai/pipeline";
 import { validateImageBuffer } from "@/lib/ai/preflight";
-import type { ImagePayload, StyleGuideContext } from "@/lib/ai/types";
+import type { GenerateResponse, ImagePayload, StyleGuideContext } from "@/lib/ai/types";
+import {
+  BillingAuthRequiredError,
+  DuplicateRequestError,
+  InputExceedsCapError,
+  InsufficientCreditsError,
+  runCappedGeneration,
+} from "@/lib/billing/run-capped";
+import { GENERATION_CAPS, type GenerationAction } from "@/lib/billing/credit-engine";
+import { extractRequestId } from "@/lib/billing/gate";
 
 export const maxDuration = 60;
 
@@ -180,19 +189,83 @@ export async function POST(request: NextRequest) {
       convexToken = null;
     }
 
+    const requestId = extractRequestId(request);
     const styleGuide = await loadStyleGuideContext(projectId);
 
-    const result = await runDesignToCodePipeline({
-      projectId,
-      prompt,
-      image,
-      annotationsSummary,
-      currentCode,
-      previousInteractionId,
-      styleGuide,
-      forceModel,
-      convexToken,
-    });
+    const action: GenerationAction = currentCode
+      ? "structural_diff_edit"
+      : forceModel === "gemini-3.5-flash-lite"
+        ? "fast_draft"
+        : "standard_frame";
+
+    const estimatedInputTokens =
+      Math.ceil(
+        (prompt.length +
+          (currentCode?.length ?? 0) +
+          (annotationsSummary?.length ?? 0)) /
+          4
+      ) +
+      (image ? 1_200 : 0) +
+      1_500;
+
+    const capped = await runCappedGeneration<GenerateResponse>(
+      {
+        action,
+        model: forceModel ?? undefined,
+        requestId,
+        estimatedInputTokens,
+        reason: "ai_design_generate",
+        meta: { projectId },
+        isFailureResult: (r) => !r.ok,
+        extractUsage: (r) => {
+          const calls = r.telemetry?.modelCalls ?? [];
+          if (calls.length > 0) {
+            return calls.map((c) => ({
+              stage: c.stage,
+              model: c.model,
+              usage: {
+                inputTokens: c.inputTokens,
+                outputTokens: c.outputTokens,
+                thinkingTokens: c.thinkingTokens,
+                cacheReadTokens: c.cachedTokens,
+                outputIncludesThinking: false,
+              },
+            }));
+          }
+          return [
+            {
+              stage: r.telemetry?.stage ?? "build",
+              model: r.model || GENERATION_CAPS[action].defaultModel,
+              usage: {
+                inputTokens: r.usage.inputTokens,
+                outputTokens: r.usage.outputTokens,
+                thinkingTokens: r.usage.thinkingTokens,
+                cacheReadTokens: r.usage.cachedTokens,
+                outputIncludesThinking: false,
+              },
+            },
+          ];
+        },
+      },
+      ({ maxOutputTokens }) =>
+        runDesignToCodePipeline({
+          projectId,
+          prompt,
+          image,
+          annotationsSummary,
+          currentCode,
+          previousInteractionId,
+          styleGuide,
+          forceModel,
+          convexToken,
+          maxOutputTokens,
+        })
+    );
+
+    const result = {
+      ...capped.result,
+      credits: capped.credits,
+    };
 
     const status = result.ok
       ? 200
@@ -208,6 +281,80 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result, { status });
   } catch (error) {
+    if (error instanceof InputExceedsCapError) {
+      return NextResponse.json(
+        {
+          ok: false,
+          mode: "new_screen",
+          model: "none",
+          escalated: false,
+          interactionId: null,
+          code: null,
+          patch: null,
+          validation: { passed: false, errors: [error.message] },
+          usage: {
+            inputTokens: 0,
+            outputTokens: 0,
+            thinkingTokens: 0,
+            cachedTokens: 0,
+            simulatedCostUsd: 0,
+            simulatedCredits: 0,
+            billingEnabled: false,
+          },
+          error: {
+            code: "INPUT_EXCEEDS_CAP",
+            message: error.message,
+          },
+        },
+        { status: 422 }
+      );
+    }
+    if (error instanceof DuplicateRequestError) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: { code: error.code, message: error.message },
+        },
+        { status: 409 }
+      );
+    }
+    if (error instanceof InsufficientCreditsError) {
+      return NextResponse.json(
+        {
+          ok: false,
+          mode: "new_screen",
+          model: "none",
+          escalated: false,
+          interactionId: null,
+          code: null,
+          patch: null,
+          validation: { passed: false, errors: [error.message] },
+          usage: {
+            inputTokens: 0,
+            outputTokens: 0,
+            thinkingTokens: 0,
+            cachedTokens: 0,
+            simulatedCostUsd: 0,
+            simulatedCredits: 0,
+            billingEnabled: true,
+          },
+          error: {
+            code: "INSUFFICIENT_CREDITS",
+            message: error.message,
+          },
+        },
+        { status: 402 }
+      );
+    }
+    if (error instanceof BillingAuthRequiredError) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: { code: error.code, message: error.message },
+        },
+        { status: 401 }
+      );
+    }
     return NextResponse.json(
       {
         ok: false,

@@ -66,6 +66,9 @@ export const styleGuideApi = createApi({
             query: ({ projectId }) => ({
                 url: "/style",
                 method: "POST",
+                headers: {
+                    "x-request-id": crypto.randomUUID(),
+                },
                 body: { projectId }
             }),
         invalidatesTags: ["StyleGuide"]

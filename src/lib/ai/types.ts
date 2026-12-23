@@ -30,6 +30,7 @@ export interface PipelineRequest {
   styleGuide?: StyleGuideContext | null;
   forceModel?: string | null;
   convexToken?: string | null;
+  maxOutputTokens?: number | null;
 }
 
 export interface TriageResult {
@@ -117,6 +118,11 @@ export interface GenerateResponse {
   patch: PatchBlock[] | null;
   validation: ValidationResult;
   usage: GenerateResponseUsage;
+  credits?: {
+    reserved: number;
+    billed: number;
+    refunded: number;
+  };
   telemetry?: GenerateResponseTelemetry;
   error?: {
     code: string;

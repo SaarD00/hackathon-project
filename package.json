@@ -19,6 +19,7 @@
     "@google/generative-ai": "^0.24.1",
     "@hookform/resolvers": "^5.2.2",
     "@inngest/realtime": "^0.3.1",
+    "@polar-sh/sdk": "^1.9.0",
     "@reduxjs/toolkit": "^2.8.2",
     "@vercel/analytics": "^2.0.1",
     "@webprodigies/flute": "^0.1.2",

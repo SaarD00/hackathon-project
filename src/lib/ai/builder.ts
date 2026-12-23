@@ -56,6 +56,7 @@ export async function runSingleShotBuild(params: {
   forceModel?: string | null;
   validationErrors?: string[] | null;
   isEscalation?: boolean;
+  maxOutputTokens?: number | null;
 }): Promise<BuildCallResult> {
   const startedAt = Date.now();
   const cfg = getAIConfig();
@@ -63,6 +64,10 @@ export async function runSingleShotBuild(params: {
   const stage = params.isEscalation
     ? STAGE_CONFIG.escalationBuild
     : selectNewScreenStage(params.complexity);
+  const cappedMaxOut =
+    params.maxOutputTokens && params.maxOutputTokens > 0
+      ? Math.min(stage.maxOutputTokens, params.maxOutputTokens)
+      : stage.maxOutputTokens;
 
   const preferredModel = params.forceModel?.trim() || stage.model;
   const userText = buildNewScreenPromptText({
@@ -83,7 +88,7 @@ export async function runSingleShotBuild(params: {
       input: inputPayload,
       generation_config: {
         thinking_level: stage.thinkingLevel,
-        max_output_tokens: stage.maxOutputTokens,
+        max_output_tokens: cappedMaxOut,
       },
       api_version: cfg.apiVersion,
     });
@@ -118,6 +123,7 @@ export async function runDiffOnlyEdit(params: {
   previousInteractionId?: string | null;
   patchErrors?: string[] | null;
   isEscalation?: boolean;
+  maxOutputTokens?: number | null;
 }): Promise<BuildCallResult> {
   const startedAt = Date.now();
   const cfg = getAIConfig();
@@ -127,6 +133,10 @@ export async function runDiffOnlyEdit(params: {
     : params.editScope === "trivial_tweak"
       ? STAGE_CONFIG.trivialEdit
       : STAGE_CONFIG.structuralEdit;
+  const cappedMaxOut =
+    params.maxOutputTokens && params.maxOutputTokens > 0
+      ? Math.min(stage.maxOutputTokens, params.maxOutputTokens)
+      : stage.maxOutputTokens;
 
   const userText = buildEditPatchPromptText({
     userPrompt: params.userPrompt,
@@ -155,7 +165,7 @@ export async function runDiffOnlyEdit(params: {
       ...(prevId ? { previous_interaction_id: prevId } : {}),
       generation_config: {
         thinking_level: stage.thinkingLevel,
-        max_output_tokens: stage.maxOutputTokens,
+        max_output_tokens: cappedMaxOut,
       },
       api_version: cfg.apiVersion,
     });

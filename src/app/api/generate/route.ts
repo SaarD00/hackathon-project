@@ -3,6 +3,17 @@ import { prompts } from "@/prompts";
 import { google } from "@ai-sdk/google";
 import { streamText } from "ai";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  BillingAuthRequiredError,
+  extractRequestId,
+  InsufficientCreditsError,
+  withCreditGate,
+} from "@/lib/billing/gate";
+import {
+  computeMaxOutputTokens,
+  GENERATION_CAPS,
+  InputExceedsCapError,
+} from "@/lib/billing/credit-engine";
 
 export const maxDuration = 60;
 
@@ -91,8 +102,28 @@ Viewport: 1920x1080 desktop.`;
       }
     }
 
-    const result = streamText({
+    const requestId = extractRequestId(request);
+    const legacyAction = uiSpecData ? "structural_diff_edit" : "standard_frame";
+    const estimatedInputTokens =
+      Math.ceil((systemPrompt.length + userPrompt.length) / 4) +
+      (imageData ? 1_200 : 0);
+    const maxOutputTokens = computeMaxOutputTokens({
+      action: legacyAction,
+      estimatedInputTokens,
+    });
+
+    return await withCreditGate(
+      {
+        requestId,
+        amount: GENERATION_CAPS[legacyAction].reserveCapSub,
+        reason: "legacy_ui_generate",
+        meta: { projectId, action: legacyAction, maxOutputTokens },
+        isFailureResult: (res) => res.status >= 400,
+      },
+      async () => {
+        const result = streamText({
       model: google("gemini-3.8-flash"),
+      maxOutputTokens,
       providerOptions: {
         google: {
           reasoningEffort: 'low',
@@ -199,14 +230,34 @@ Viewport: 1920x1080 desktop.`;
       },
     });
 
-    return new Response(stream, {
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': "no-cache",
-        Connection: 'keep-alive'
+        return new Response(stream, {
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-cache",
+            Connection: "keep-alive",
+          },
+        });
       }
-    })
+    );
   } catch (error) {
+    if (error instanceof InputExceedsCapError) {
+      return NextResponse.json(
+        { error: "INPUT_EXCEEDS_CAP", details: error.message },
+        { status: 422 }
+      );
+    }
+    if (error instanceof InsufficientCreditsError) {
+      return NextResponse.json(
+        { error: "INSUFFICIENT_CREDITS", details: error.message, balance: error.balance },
+        { status: 402 }
+      );
+    }
+    if (error instanceof BillingAuthRequiredError) {
+      return NextResponse.json(
+        { error: error.code, details: error.message },
+        { status: 401 }
+      );
+    }
     return NextResponse.json(
       {
         error: "Failed to gen ui",

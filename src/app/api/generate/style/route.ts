@@ -9,6 +9,14 @@ import { api } from "../../../../../convex/_generated/api";
 import { Id } from "../../../../../convex/_generated/dataModel";
 import { convexAuthNextjsToken } from "@convex-dev/auth/nextjs/server";
 import { google } from '@ai-sdk/google';
+import {
+  BillingAuthRequiredError,
+  DuplicateRequestError,
+  InputExceedsCapError,
+  InsufficientCreditsError,
+  runCappedGeneration,
+} from "@/lib/billing/run-capped";
+import { extractRequestId } from "@/lib/billing/gate";
 
 const ColorSwatchSchema = z.object({
   name: z.string(),
@@ -82,28 +90,68 @@ export async function POST(request: NextRequest) {
 
     const userPrompt = `Analyze these ${img_urls.length} mood board images and generate a design system: Extract colors that work harmoniously together and create typography that matches the aesthetic. Return ONLY the JSON object matching the exact schema structure above.`;
 
-    const result = await generateObject({
-      model: google("gemini-2.5-flash"),
-      system: sysPrompt,
-      schema: styleGuideSchema,
-      temperature: 0.7,
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: userPrompt,
-            },
-            ...img_urls.map((url) => ({
-              type: "image" as const,
-              image: url as string     // 🛠️ FIXED: Actually instantiating the URL object now!
-            })),
-          ],
-        },
-      ],
-    });
+    const requestId = extractRequestId(request);
+    const estimatedInputTokens =
+      Math.ceil((sysPrompt.length + userPrompt.length) / 4) +
+      img_urls.length * 1_000;
 
+    const capped = await runCappedGeneration<{
+      object: z.infer<typeof styleGuideSchema>;
+      usage?: {
+        inputTokens?: number;
+        outputTokens?: number;
+        promptTokens?: number;
+        completionTokens?: number;
+      };
+    }>(
+      {
+        action: "fast_draft",
+        model: "gemini-3.5-flash-lite",
+        requestId,
+        estimatedInputTokens,
+        reason: "style_guide_generate",
+        meta: { projectId },
+        isFailureResult: (r) => !r || !r.object,
+        extractUsage: (r) => {
+          const rawUsage = (r as { usage?: { inputTokens?: number; outputTokens?: number; promptTokens?: number; completionTokens?: number } })?.usage;
+          return [
+            {
+              stage: "style_guide",
+              model: "gemini-3.5-flash-lite",
+              usage: {
+                inputTokens: rawUsage?.inputTokens ?? rawUsage?.promptTokens ?? estimatedInputTokens,
+                outputTokens: rawUsage?.outputTokens ?? rawUsage?.completionTokens ?? 800,
+              },
+            },
+          ];
+        },
+      },
+      ({ maxOutputTokens }) =>
+        generateObject({
+          model: google("gemini-2.5-flash"),
+          system: sysPrompt,
+          schema: styleGuideSchema,
+          temperature: 0.7,
+          maxOutputTokens,
+          messages: [
+            {
+              role: "user",
+              content: [
+                {
+                  type: "text",
+                  text: userPrompt,
+                },
+                ...img_urls.map((url) => ({
+                  type: "image" as const,
+                  image: url as string,
+                })),
+              ],
+            },
+          ],
+        })
+    );
+
+    const result = capped.result;
     console.log("Raw result from AI:", result); // Debug log to see the raw output
     if (!result || !result.object) {
       return NextResponse.json({ error: "Failed to generate style guide object" }, { status: 500 });
@@ -123,10 +171,35 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       styleGuide: result.object,
+      credits: capped.credits,
       message: "Style guide generated and saved successfully"
     });
 
   } catch (error) {
+    if (error instanceof InputExceedsCapError) {
+      return NextResponse.json(
+        { error: "INPUT_EXCEEDS_CAP", details: error.message },
+        { status: 422 }
+      );
+    }
+    if (error instanceof DuplicateRequestError) {
+      return NextResponse.json(
+        { error: error.code, details: error.message },
+        { status: 409 }
+      );
+    }
+    if (error instanceof InsufficientCreditsError) {
+      return NextResponse.json(
+        { error: "INSUFFICIENT_CREDITS", details: error.message, balance: error.balance },
+        { status: 402 }
+      );
+    }
+    if (error instanceof BillingAuthRequiredError) {
+      return NextResponse.json(
+        { error: error.code, details: error.message },
+        { status: 401 }
+      );
+    }
     console.error("Error generating style guide:", error); //  Will print exact details in terminal
     return NextResponse.json(
       {

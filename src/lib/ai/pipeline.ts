@@ -253,6 +253,7 @@ export async function runDesignToCodePipeline(
         styleGuide: req.styleGuide,
         spec: extractedSpec,
         forceModel: req.forceModel,
+        maxOutputTokens: req.maxOutputTokens,
       });
       trackCall("build", build.model, build.usage, build.latencyMs);
       finalModel = build.model;
@@ -275,6 +276,7 @@ export async function runDesignToCodePipeline(
           spec: extractedSpec,
           validationErrors: validation.errors,
           isEscalation: true,
+          maxOutputTokens: req.maxOutputTokens,
         });
         trackCall("escalation", retry.model, retry.usage, retry.latencyMs);
         finalModel = retry.model;
@@ -293,6 +295,7 @@ export async function runDesignToCodePipeline(
         annotationsSummary: req.annotationsSummary,
         styleGuide: req.styleGuide,
         previousInteractionId: req.previousInteractionId,
+        maxOutputTokens: req.maxOutputTokens,
       });
       trackCall("diff_edit", edit.model, edit.usage, edit.latencyMs);
       finalModel = edit.model;

@@ -44,6 +44,7 @@ import { AppDispatch, useAppDispatch, useAppSelector } from "@/redux/store";
 import { nanoid } from "@reduxjs/toolkit";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
+import { toast } from "sonner";
 
 interface TouchPointer {
   id: number;
@@ -1018,12 +1019,25 @@ export const useFrame = (shape: Shape | undefined) => {
         formData.append("prompt", prompt);
       }
 
+      const requestId = crypto.randomUUID();
       const response = await fetch("/api/ai/generate", {
         method: "POST",
+        headers: {
+          "x-request-id": requestId,
+        },
         body: formData,
       });
 
       const payload = (await response.json().catch(() => null)) as GenerateResponse | null;
+
+      if (response.status === 402 || payload?.error?.code === "INSUFFICIENT_CREDITS") {
+        toast.error("Out of AI credits — visit Billing to upgrade or top up.");
+      } else if (response.status === 422 || payload?.error?.code === "INPUT_EXCEEDS_CAP") {
+        toast.error(
+          payload?.error?.message ||
+            "Prompt/context exceeds this action's credit budget. Shorten your prompt and retry."
+        );
+      }
 
       if (!response.ok || !payload || !payload.ok || !payload.code) {
         const errMessage =
@@ -1047,6 +1061,12 @@ export const useFrame = (shape: Shape | undefined) => {
       );
 
       dispatch(commitHistory());
+
+      if (payload.credits && payload.credits.refunded > 0) {
+        toast.success(
+          `Reserved ${payload.credits.reserved} cr → Used ${payload.credits.billed} cr (+${payload.credits.refunded} refunded)`
+        );
+      }
       return targetGeneratedUIId;
 
     } catch (error) {
