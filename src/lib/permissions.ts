@@ -11,6 +11,7 @@ export const isByPassRoutes = [
   "/manifest.webmanifest",
   "/opengraph-image",
   "/twitter-image",
+  "/_vercel(.*)",
 ];
 
 export const isProtectedRoutes = [
