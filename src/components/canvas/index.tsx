@@ -11,7 +11,6 @@ import { LinePreview } from "./shapes/line/preview";
 import { FramePreview } from "./shapes/frame/preview";
 import { FreeDrawStrokePreview } from "./shapes/stroke/preview";
 import { SelectionOverlay } from "./shapes/selection";
-import { SnapGuidesOverlay } from "./shapes/snap-guides";
 import ReactiveDotGrid from "./reactive-dot-grid";
 
 const InfiniteCanvas = () => {
@@ -26,7 +25,6 @@ const InfiniteCanvas = () => {
         onPointerCancel,
         onPointerLeave,
         hoveredShapeId,
-        snapGuides,
         attachCanvasRef,
         getDraftShape,
         getFreeDrawPoints,
@@ -114,11 +112,6 @@ const InfiniteCanvas = () => {
                             />
                         </div>
                     ))}
-
-                    <SnapGuidesOverlay
-                        guides={snapGuides}
-                        viewportScale={viewport.scale}
-                    />
 
                     {draftShape && draftShape.type === "rect" && (
                         <RectanglePreview startWorld={draftShape.startWorld} currentWorld={draftShape.currentWorld} />

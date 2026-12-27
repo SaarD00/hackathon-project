@@ -7,14 +7,6 @@ import {
 } from "@/lib/frame-snapshot";
 import { buildStandaloneHtmlDoc } from "@/lib/export-html";
 import { resizeImageForAI } from "@/lib/client/image-resize";
-import {
-  computeDragSnap,
-  computeResizeSnap,
-  getGroupUnionBounds,
-  getShapeRectBounds,
-  type RectBounds,
-  type SnapGuide,
-} from "@/lib/canvas-snap";
 import type { GenerateResponse } from "@/lib/ai/types";
 import {
   addArrow,
@@ -85,21 +77,6 @@ export const useCanvas = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [hoveredShapeId, setHoveredShapeId] = useState<string | null>(null);
   const hoveredShapeIdRef = useRef<string | null>(null);
-  const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
-  const snapGuidesKeyRef = useRef<string>("");
-
-  const updateSnapGuides = (next: SnapGuide[]) => {
-    const key =
-      next.length === 0
-        ? ""
-        : next
-            .map((g) => `${g.orientation}:${Math.round(g.position)}:${g.kind}`)
-            .join("|");
-    if (snapGuidesKeyRef.current !== key) {
-      snapGuidesKeyRef.current = key;
-      setSnapGuides(next);
-    }
-  };
 
   const updateHoveredShape = (nextId: string | null) => {
     if (hoveredShapeIdRef.current !== nextId) {
@@ -138,8 +115,6 @@ export const useCanvas = () => {
   const dragDeltaRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
   const dragRafRef = useRef<number | null>(null);
   const draggedDomNodesRef = useRef<HTMLElement[]>([]);
-  const dragInitialUnionBoundsRef = useRef<RectBounds | null>(null);
-  const dragOtherShapesRef = useRef<Shape[]>([]);
   const isErasingRef = useRef(false);
   const erasedShapesRef = useRef<Set<string>>(new Set());
 
@@ -461,20 +436,8 @@ export const useCanvas = () => {
             }
           }
 
-          // Cache DOM wrappers & snapping targets once for zero-Redux GPU translate3d dragging
+          // Cache DOM wrappers once for zero-Redux GPU translate3d dragging
           const draggedIds = Object.keys(initialShapePositionsRef.current);
-          const draggedIdSet = new Set(draggedIds);
-          const draggedBoundsList: RectBounds[] = [];
-          for (const id of draggedIds) {
-            const s = state.entities[id];
-            if (s) {
-              const b = getShapeRectBounds(s);
-              if (b) draggedBoundsList.push(b);
-            }
-          }
-          dragInitialUnionBoundsRef.current = getGroupUnionBounds(draggedBoundsList);
-          dragOtherShapesRef.current = shapeList.filter((s) => !draggedIdSet.has(s.id));
-
           const nodes: HTMLElement[] = [];
           const rootEl = canvasRef.current;
           if (rootEl) {
@@ -571,25 +534,9 @@ export const useCanvas = () => {
       mouseStartRef.current &&
       currentTool === "select"
     ) {
-      const rawDx = world.x - mouseStartRef.current.x;
-      const rawDy = world.y - mouseStartRef.current.y;
-
-      let finalDx = rawDx;
-      let finalDy = rawDy;
-      if (dragInitialUnionBoundsRef.current) {
-        const snapped = computeDragSnap({
-          initialBounds: dragInitialUnionBoundsRef.current,
-          rawDx,
-          rawDy,
-          otherShapes: dragOtherShapesRef.current,
-          viewportScale: viewport.scale,
-          disableSnap: e.altKey,
-        });
-        finalDx = snapped.dx;
-        finalDy = snapped.dy;
-        updateSnapGuides(snapped.guides);
-      }
-      dragDeltaRef.current = { dx: finalDx, dy: finalDy };
+      const dx = world.x - mouseStartRef.current.x;
+      const dy = world.y - mouseStartRef.current.y;
+      dragDeltaRef.current = { dx, dy };
 
       if (dragRafRef.current === null && typeof window !== "undefined") {
         dragRafRef.current = window.requestAnimationFrame(() => {
@@ -652,10 +599,8 @@ export const useCanvas = () => {
           dispatch(addFrame({ x, y, w, h }));
         } else if (draft.type === "rect") {
           dispatch(addRect({ x, y, w, h }));
-          dispatch(setTool("select"));
         } else if (draft.type === "ellipse") {
           dispatch(addEllipse({ x, y, w, h }));
-          dispatch(setTool("select"));
         } else if (draft.type === "arrow") {
           dispatch(
             addArrow({
@@ -665,7 +610,6 @@ export const useCanvas = () => {
               endY: draft.currentWorld.y,
             }),
           );
-          dispatch(setTool("select"));
         } else if (draft.type === "line") {
           dispatch(
             addLine({
@@ -675,7 +619,6 @@ export const useCanvas = () => {
               endY: draft.currentWorld.y,
             }),
           );
-          dispatch(setTool("select"));
         }
       }
       draftShapeRef.current = null;
@@ -777,9 +720,6 @@ export const useCanvas = () => {
       initialShapePositionsRef.current = {};
       mouseStartRef.current = null;
       dragDeltaRef.current = { dx: 0, dy: 0 };
-      dragInitialUnionBoundsRef.current = null;
-      dragOtherShapesRef.current = [];
-      updateSnapGuides([]);
     }
 
     if (isErasingRef.current) {
@@ -883,7 +823,7 @@ export const useCanvas = () => {
       if (!isResizingRef.current || !resizeDataRef.current) return;
 
       const { shapeId, corner, initialBounds } = resizeDataRef.current;
-      const { clientX, clientY, altKey } = e.detail;
+      const { clientX, clientY } = e.detail;
       const canvasEl = canvasRef.current;
       if (!canvasEl) return;
 
@@ -942,28 +882,6 @@ export const useCanvas = () => {
       ) {
         return;
       }
-
-      // Crisp Figma / Excalidraw edge locking + sibling auto-size matching during resize
-      const otherShapesForResize = (
-        Object.values(state.entities) as Array<Shape | undefined>
-      ).filter((s): s is Shape => Boolean(s) && s!.id !== shapeId);
-      const resizeSnapped = computeResizeSnap({
-        bounds: {
-          x: newBounds.x,
-          y: newBounds.y,
-          w: newBounds.width,
-          h: newBounds.height,
-        },
-        corner,
-        otherShapes: otherShapesForResize,
-        viewportScale: viewport.scale,
-        disableSnap: Boolean(altKey),
-      });
-      newBounds.x = resizeSnapped.bounds.x;
-      newBounds.y = resizeSnapped.bounds.y;
-      newBounds.width = resizeSnapped.bounds.w;
-      newBounds.height = resizeSnapped.bounds.h;
-      updateSnapGuides(resizeSnapped.guides);
 
       if (
         shape.type === "frame" ||
@@ -1080,7 +998,6 @@ export const useCanvas = () => {
     const handleResizeEnd = () => {
       isResizingRef.current = false;
       resizeDataRef.current = null;
-      updateSnapGuides([]);
       dispatch(commitHistory());
     };
 
@@ -1144,7 +1061,6 @@ export const useCanvas = () => {
     onPointerCancel,
     onPointerLeave,
     hoveredShapeId,
-    snapGuides,
 
     attachCanvasRef,
     selectTool,

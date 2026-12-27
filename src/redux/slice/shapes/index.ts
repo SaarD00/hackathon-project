@@ -356,17 +356,13 @@ const shapesSlice = createSlice({
       shapesAdapter.addOne(state.shapes, makeFrame(frameWithNumber));
     },
     addRect(state, action: PayloadAction<Parameters<typeof makeRect>[0]>) {
-      const shape = makeRect(action.payload);
-      shapesAdapter.addOne(state.shapes, shape);
-      state.selected = { [shape.id]: true };
+      shapesAdapter.addOne(state.shapes, makeRect(action.payload));
     },
     addEllipse(
       state,
       action: PayloadAction<Parameters<typeof makeEllipse>[0]>
     ) {
-      const shape = makeEllipse(action.payload);
-      shapesAdapter.addOne(state.shapes, shape);
-      state.selected = { [shape.id]: true };
+      shapesAdapter.addOne(state.shapes, makeEllipse(action.payload));
     },
     addFreeDrawShape(
       state,
@@ -374,24 +370,16 @@ const shapesSlice = createSlice({
     ) {
       const { points } = action.payload;
       if (!points || points.length === 0) return;
-      const shape = makeFree(action.payload);
-      shapesAdapter.addOne(state.shapes, shape);
-      state.selected = { [shape.id]: true };
+      shapesAdapter.addOne(state.shapes, makeFree(action.payload));
     },
     addArrow(state, action: PayloadAction<Parameters<typeof makeArrow>[0]>) {
-      const shape = makeArrow(action.payload);
-      shapesAdapter.addOne(state.shapes, shape);
-      state.selected = { [shape.id]: true };
+      shapesAdapter.addOne(state.shapes, makeArrow(action.payload));
     },
     addLine(state, action: PayloadAction<Parameters<typeof makeLine>[0]>) {
-      const shape = makeLine(action.payload);
-      shapesAdapter.addOne(state.shapes, shape);
-      state.selected = { [shape.id]: true };
+      shapesAdapter.addOne(state.shapes, makeLine(action.payload));
     },
     addText(state, action: PayloadAction<Parameters<typeof makeText>[0]>) {
-      const shape = makeText(action.payload);
-      shapesAdapter.addOne(state.shapes, shape);
-      state.selected = { [shape.id]: true };
+      shapesAdapter.addOne(state.shapes, makeText(action.payload));
     },
     addGeneratedUI(
       state,

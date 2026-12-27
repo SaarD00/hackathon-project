@@ -127,7 +127,6 @@ export const SelectionOverlay = ({
           corner,
           clientX: e.clientX,
           clientY: e.clientY,
-          altKey: e.altKey,
           bounds,
         },
       })
