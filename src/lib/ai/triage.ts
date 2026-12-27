@@ -1,5 +1,13 @@
 import { getGeminiClient, extractInteractionText, extractTokenUsage } from "./client";
-import { getAIConfig, GEMINI_MODELS, PREFLIGHT_LIMITS, STAGE_CONFIG } from "./config";
+import {
+  getAIConfig,
+  GEMINI_MODELS,
+  isOpenAILunaMode,
+  OPENAI_MODELS,
+  PREFLIGHT_LIMITS,
+  STAGE_CONFIG,
+} from "./config";
+import { runOpenAIResponses } from "./providers/openai";
 import { buildMultimodalInput, STATIC_SPEC_EXTRACT_PROMPT } from "./prompts";
 import type {
   Complexity,
@@ -141,6 +149,20 @@ export async function triageRequest(params: {
 
   const startedAt = Date.now();
   const cfg = getAIConfig();
+
+  // In OpenAI gpt-6-luna mode, skip Gemini Decisions API and route cleanly via heuristics
+  if (isOpenAILunaMode()) {
+    return {
+      source: "rules",
+      complexity: hasExistingCode ? "standard" : "standard",
+      editScope: hasExistingCode ? "structural_edit" : "new_screen",
+      needsSpecExtraction: false,
+      needsSpecProbability: 0,
+      inputTokens: 0,
+      latencyMs: Date.now() - startedAt,
+      routeReason: "openai_luna:rule_default_standard",
+    };
+  }
 
   try {
     const ai = getGeminiClient();
@@ -286,22 +308,42 @@ export async function extractLayoutSpec(params: {
   const stage = STAGE_CONFIG.specExtraction;
 
   try {
-    const ai = getGeminiClient();
-    const interaction = await ai.interactions.create({
-      model: stage.model,
-      store: false,
-      input: buildMultimodalInput(
-        `${STATIC_SPEC_EXTRACT_PROMPT}\n\nUser Context: ${params.prompt.trim() || "(none)"}`,
-        params.image
-      ),
-      generation_config: {
-        thinking_level: stage.thinkingLevel,
-        max_output_tokens: stage.maxOutputTokens,
-      },
-      api_version: cfg.apiVersion,
-    });
+    let rawText = "";
+    let usage: TokenUsage = { inputTokens: 0, outputTokens: 0, thinkingTokens: 0, cachedTokens: 0 };
+    let usedModel: string = stage.model;
 
-    const rawText = extractInteractionText(interaction).trim();
+    if (isOpenAILunaMode()) {
+      const res = await runOpenAIResponses({
+        model: OPENAI_MODELS.LUNA,
+        systemPrompt: STATIC_SPEC_EXTRACT_PROMPT,
+        userText: `User Context: ${params.prompt.trim() || "(none)"}`,
+        image: params.image,
+        maxOutputTokens: stage.maxOutputTokens,
+        jsonMode: true,
+      });
+      rawText = res.text.trim();
+      usage = res.usage;
+      usedModel = res.model;
+    } else {
+      const ai = getGeminiClient();
+      const interaction = await ai.interactions.create({
+        model: stage.model,
+        store: false,
+        input: buildMultimodalInput(
+          `${STATIC_SPEC_EXTRACT_PROMPT}\n\nUser Context: ${params.prompt.trim() || "(none)"}`,
+          params.image
+        ),
+        generation_config: {
+          thinking_level: stage.thinkingLevel,
+          max_output_tokens: stage.maxOutputTokens,
+        },
+        api_version: cfg.apiVersion,
+      });
+
+      rawText = extractInteractionText(interaction).trim();
+      usage = extractTokenUsage(interaction.usage);
+    }
+
     const cleaned = rawText
       .replace(/^```(?:json)?\s*/i, "")
       .replace(/\s*```$/i, "")
@@ -328,8 +370,8 @@ export async function extractLayoutSpec(params: {
 
     return {
       spec: parsed,
-      usage: extractTokenUsage(interaction.usage),
-      model: stage.model,
+      usage,
+      model: usedModel,
       latencyMs: Date.now() - startedAt,
     };
   } catch (err) {

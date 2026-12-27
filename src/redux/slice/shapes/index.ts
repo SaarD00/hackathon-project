@@ -98,6 +98,12 @@ export interface GeneratedUIShape extends BaseShape {
   uiSpecData: string | null;
   sourceFrameId: string;
   isWorkflowPage?: boolean; // Flag to identify workflow pages
+  /** Transient real-time streaming fields (cleared when final render lands) */
+  isStreaming?: boolean;
+  streamCode?: string;
+  streamStage?: string;
+  streamModel?: string;
+  streamThought?: string;
 }
 
 export type Shape =
@@ -302,6 +308,11 @@ const makeGeneratedUI = (p: {
   strokeWidth?: number;
   fill?: string | null;
   isWorkflowPage?: boolean; // Flag to identify workflow pages
+  isStreaming?: boolean;
+  streamCode?: string;
+  streamStage?: string;
+  streamModel?: string;
+  streamThought?: string;
 }): GeneratedUIShape => ({
   id: p.id ?? nanoid(),
   type: "generatedui",
@@ -312,6 +323,11 @@ const makeGeneratedUI = (p: {
   uiSpecData: p.uiSpecData,
   sourceFrameId: p.sourceFrameId,
   isWorkflowPage: p.isWorkflowPage,
+  isStreaming: p.isStreaming,
+  streamCode: p.streamCode,
+  streamStage: p.streamStage,
+  streamModel: p.streamModel,
+  streamThought: p.streamThought,
   stroke: "transparent", // No border for generated UI
   strokeWidth: 0,
   fill: p.fill ?? null,
@@ -340,13 +356,17 @@ const shapesSlice = createSlice({
       shapesAdapter.addOne(state.shapes, makeFrame(frameWithNumber));
     },
     addRect(state, action: PayloadAction<Parameters<typeof makeRect>[0]>) {
-      shapesAdapter.addOne(state.shapes, makeRect(action.payload));
+      const shape = makeRect(action.payload);
+      shapesAdapter.addOne(state.shapes, shape);
+      state.selected = { [shape.id]: true };
     },
     addEllipse(
       state,
       action: PayloadAction<Parameters<typeof makeEllipse>[0]>
     ) {
-      shapesAdapter.addOne(state.shapes, makeEllipse(action.payload));
+      const shape = makeEllipse(action.payload);
+      shapesAdapter.addOne(state.shapes, shape);
+      state.selected = { [shape.id]: true };
     },
     addFreeDrawShape(
       state,
@@ -354,16 +374,24 @@ const shapesSlice = createSlice({
     ) {
       const { points } = action.payload;
       if (!points || points.length === 0) return;
-      shapesAdapter.addOne(state.shapes, makeFree(action.payload));
+      const shape = makeFree(action.payload);
+      shapesAdapter.addOne(state.shapes, shape);
+      state.selected = { [shape.id]: true };
     },
     addArrow(state, action: PayloadAction<Parameters<typeof makeArrow>[0]>) {
-      shapesAdapter.addOne(state.shapes, makeArrow(action.payload));
+      const shape = makeArrow(action.payload);
+      shapesAdapter.addOne(state.shapes, shape);
+      state.selected = { [shape.id]: true };
     },
     addLine(state, action: PayloadAction<Parameters<typeof makeLine>[0]>) {
-      shapesAdapter.addOne(state.shapes, makeLine(action.payload));
+      const shape = makeLine(action.payload);
+      shapesAdapter.addOne(state.shapes, shape);
+      state.selected = { [shape.id]: true };
     },
     addText(state, action: PayloadAction<Parameters<typeof makeText>[0]>) {
-      shapesAdapter.addOne(state.shapes, makeText(action.payload));
+      const shape = makeText(action.payload);
+      shapesAdapter.addOne(state.shapes, shape);
+      state.selected = { [shape.id]: true };
     },
     addGeneratedUI(
       state,
@@ -390,6 +418,14 @@ const shapesSlice = createSlice({
         state.shapes,
         ids.map((id) => ({ id, changes: patch }))
       );
+    },
+
+    moveShapes(
+      state,
+      action: PayloadAction<Array<{ id: string; changes: Partial<Shape> }>>
+    ) {
+      if (action.payload.length === 0) return;
+      shapesAdapter.updateMany(state.shapes, action.payload);
     },
 
     removeShape(state, action: PayloadAction<string>) {
@@ -489,6 +525,7 @@ export const {
   addGeneratedUI,
   updateShape,
   updateShapes,
+  moveShapes,
   removeShape,
   clearAll,
   selectShape,

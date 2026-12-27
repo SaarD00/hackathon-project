@@ -21,26 +21,26 @@ const Zoom = () => {
         dispatch(setScale({ scale: newScale }))
     }
     return (
-        <div className="relative flex h-11 items-center gap-0.5 rounded-full px-1.5 overflow-hidden backdrop-blur-2xl backdrop-saturate-[180%] bg-gradient-to-b from-[#17152E]/58 via-[#0F0E1D]/64 to-[#090813]/74 border border-[#A5B4FC]/22 shadow-[0_20px_52px_-16px_rgba(0,0,0,0.85),0_0_34px_-14px_rgba(124,58,237,0.32),inset_0_1px_0_rgba(255,255,255,0.22),inset_0_-1px_0_rgba(139,92,246,0.14),inset_0_0_24px_-14px_rgba(139,92,246,0.32)]">
+        <div className="relative flex h-11 items-center gap-0.5 rounded-full px-1.5 overflow-hidden backdrop-blur-2xl backdrop-saturate-[160%] bg-gradient-to-b from-[#13131E]/74 via-[#0D0D16]/80 to-[#090910]/86 border border-white/[0.11] shadow-[0_18px_48px_-16px_rgba(0,0,0,0.88),0_0_24px_-14px_rgba(99,102,241,0.12),inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-1px_0_rgba(255,255,255,0.04)]">
             {/* Liquid-glass top specular edge highlight */}
             <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-[#E0E7FF]/45 to-transparent"
+                className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
             />
-            {/* Subtle internal purple/indigo glass refraction */}
+            {/* Whisper-soft internal indigo glass refraction */}
             <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 rounded-full overflow-hidden"
             >
-                <div className="absolute -top-6 -left-4 w-20 h-14 rounded-full bg-[#8B5CF6]/[0.16] blur-xl" />
-                <div className="absolute -bottom-6 -right-4 w-20 h-14 rounded-full bg-[#6366F1]/[0.14] blur-xl" />
+                <div className="absolute -top-6 -left-4 w-20 h-14 rounded-full bg-[#8B5CF6]/[0.05] blur-xl" />
+                <div className="absolute -bottom-6 -right-4 w-20 h-14 rounded-full bg-[#6366F1]/[0.04] blur-xl" />
             </div>
 
             <Button
                 variant="ghost"
                 size="lg"
                 onClick={handleZoomOut}
-                className="relative z-10 w-8 h-8 p-0 rounded-full cursor-pointer text-[#C7C4D8]/85 hover:text-white hover:bg-[#8B5CF6]/20 border border-transparent hover:border-[#A5B4FC]/22 transition-all duration-200"
+                className="relative z-10 w-8 h-8 p-0 rounded-full cursor-pointer text-[#C7C4D8]/85 hover:text-white hover:bg-white/[0.08] border border-transparent hover:border-white/[0.1] transition-all duration-200"
                 title="Zoom Out"
                 aria-label="Zoom Out"
             >
@@ -53,7 +53,7 @@ const Zoom = () => {
                 variant="ghost"
                 size="lg"
                 onClick={handleZoomIn}
-                className="relative z-10 w-8 h-8 p-0 rounded-full cursor-pointer text-[#C7C4D8]/85 hover:text-white hover:bg-[#8B5CF6]/20 border border-transparent hover:border-[#A5B4FC]/22 transition-all duration-200"
+                className="relative z-10 w-8 h-8 p-0 rounded-full cursor-pointer text-[#C7C4D8]/85 hover:text-white hover:bg-white/[0.08] border border-transparent hover:border-white/[0.1] transition-all duration-200"
                 title="Zoom In"
                 aria-label="Zoom In"
             >

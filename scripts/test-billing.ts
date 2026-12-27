@@ -766,7 +766,19 @@ async function run() {
       return { ok: true };
     }
   );
-  assert.deepEqual(run1.credits, { reserved: 8, billed: 4, refunded: 4 });
+  assert.deepEqual(run1.credits, {
+    reserved: 8,
+    billed: 4,
+    refunded: 4,
+    balanceBefore: 24,
+    balanceAfter: 20,
+    enforced: true,
+  });
+  assert.equal(
+    run1.credits.balanceBefore! - run1.credits.billed,
+    run1.credits.balanceAfter,
+    "balanceBefore - billed must equal balanceAfter"
+  );
   assert.equal(cappedBuckets.creditsBalance, 0, "Monthly remains 0 because topUp refunded first");
   assert.equal(cappedBuckets.topUpBalance, 500, "All 100 unused sub-credits restored to topUpBalance");
   assert.equal(settleAuditRows.length, 1);
@@ -822,7 +834,14 @@ async function run() {
     },
     async () => ({ ok: true })
   );
-  assert.deepEqual(run2.credits, { reserved: 8, billed: 8, refunded: 0 });
+  assert.deepEqual(run2.credits, {
+    reserved: 8,
+    billed: 8,
+    refunded: 0,
+    balanceBefore: 20,
+    balanceAfter: 12,
+    enforced: true,
+  });
   assert.equal(run2.settlement.capOverflow, true);
   assert.equal(settleAuditRows.length, 2, "0-refund settlement must still insert an audit row");
   assert.equal(settleAuditRows[1].refundSub, 0);

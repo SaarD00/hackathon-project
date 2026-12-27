@@ -1,5 +1,17 @@
 import type { AIProviderMode, ThinkingLevel } from "./types";
 
+export const OPENAI_MODELS = {
+  LUNA: "gpt-6-luna",
+  EMBED_SMALL: "text-embedding-3-small",
+  EMBED_ADA: "text-embedding-ada-002",
+} as const;
+
+export const ALLOWED_OPENAI_MODELS: readonly string[] = [
+  OPENAI_MODELS.LUNA,
+  OPENAI_MODELS.EMBED_SMALL,
+  OPENAI_MODELS.EMBED_ADA,
+];
+
 export const GEMINI_MODELS = {
   DECISION: "gemini-decision-2",
   FLASH_LITE: "gemini-3.5-flash-lite",
@@ -69,9 +81,21 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
 }
 
 export function getAIConfig() {
-  const modeEnv = process.env.AI_PROVIDER_MODE;
+  const modeEnv = process.env.AI_PROVIDER_MODE?.trim().toLowerCase();
+  const hasOpenAIKey = Boolean(process.env.OPENAI_API_KEY?.trim());
+
+  // Use OpenAI gpt-6-luna when explicitly selected OR when OPENAI_API_KEY is set
+  // and AI_PROVIDER_MODE is not explicitly pinned to gemini-dev/paid-hybrid.
   const providerMode: AIProviderMode =
-    modeEnv === "paid-hybrid" ? "paid-hybrid" : "gemini-dev";
+    modeEnv === "openai-luna"
+      ? "openai-luna"
+      : modeEnv === "paid-hybrid"
+        ? "paid-hybrid"
+        : modeEnv === "gemini-dev"
+          ? "gemini-dev"
+          : hasOpenAIKey
+            ? "openai-luna"
+            : "gemini-dev";
 
   const enablePaidProviders =
     process.env.ENABLE_PAID_PROVIDERS === "true" && providerMode === "paid-hybrid";
@@ -100,4 +124,8 @@ export function getAIConfig() {
     },
     apiVersion: "v1beta" as const,
   };
+}
+
+export function isOpenAILunaMode(): boolean {
+  return getAIConfig().providerMode === "openai-luna";
 }

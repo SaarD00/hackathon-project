@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { convexAuthNextjsToken } from "@convex-dev/auth/nextjs/server";
 import { StyleGuideQuery } from "@/convex/query.config";
+import { isOpenAILunaMode, OPENAI_MODELS } from "@/lib/ai/config";
 import { runDesignToCodePipeline } from "@/lib/ai/pipeline";
 import { validateImageBuffer } from "@/lib/ai/preflight";
 import type { GenerateResponse, ImagePayload, StyleGuideContext } from "@/lib/ai/types";
@@ -11,7 +12,11 @@ import {
   InsufficientCreditsError,
   runCappedGeneration,
 } from "@/lib/billing/run-capped";
-import { GENERATION_CAPS, type GenerationAction } from "@/lib/billing/credit-engine";
+import {
+  GENERATION_CAPS,
+  inferProviderFromModel,
+  type GenerationAction,
+} from "@/lib/billing/credit-engine";
 import { extractRequestId } from "@/lib/billing/gate";
 
 export const maxDuration = 60;
@@ -70,7 +75,9 @@ export async function POST(request: NextRequest) {
     let previousInteractionId: string | null = null;
     let forceModel: string | null = null;
     let annotationsSummary: string | null = null;
+    let existingDesignContext: string | null = null;
     let image: ImagePayload | null = null;
+    const referenceImages: ImagePayload[] = [];
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
@@ -91,6 +98,12 @@ export async function POST(request: NextRequest) {
 
       const rawAnnotations = formData.get("annotationsSummary");
       annotationsSummary = typeof rawAnnotations === "string" && rawAnnotations.trim() ? rawAnnotations.trim() : null;
+
+      const rawExistingContext = formData.get("existingDesignContext");
+      existingDesignContext =
+        typeof rawExistingContext === "string" && rawExistingContext.trim()
+          ? rawExistingContext.trim().slice(0, 6_000)
+          : null;
 
       const imageFile = formData.get("image");
       if (imageFile instanceof File && imageFile.size > 0) {
@@ -123,6 +136,23 @@ export async function POST(request: NextRequest) {
         }
         image = checked as ImagePayload;
       }
+
+      const refFiles = formData.getAll("referenceImages").slice(0, 4);
+      for (const refFile of refFiles) {
+        if (!(refFile instanceof File) || refFile.size === 0) continue;
+        const bytes = new Uint8Array(await refFile.arrayBuffer());
+        const checked = validateImageBuffer(bytes, refFile.type);
+        if ("ok" in checked && checked.ok === false) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: { code: checked.code, message: checked.message },
+            },
+            { status: checked.status }
+          );
+        }
+        referenceImages.push(checked as ImagePayload);
+      }
     } else {
       const body = (await request.json().catch(() => null)) as {
         projectId?: string;
@@ -131,6 +161,7 @@ export async function POST(request: NextRequest) {
         previousInteractionId?: string;
         forceModel?: string;
         annotationsSummary?: string;
+        existingDesignContext?: string;
         imageBase64?: string;
         imageMimeType?: string;
       } | null;
@@ -148,6 +179,7 @@ export async function POST(request: NextRequest) {
       previousInteractionId = body.previousInteractionId?.trim() || null;
       forceModel = body.forceModel?.trim() || null;
       annotationsSummary = body.annotationsSummary?.trim() || null;
+      existingDesignContext = body.existingDesignContext?.trim().slice(0, 6_000) || null;
 
       if (body.imageBase64 && body.imageMimeType) {
         const cleanBase64 = body.imageBase64.replace(/^data:[^;]+;base64,/, "");
@@ -202,16 +234,18 @@ export async function POST(request: NextRequest) {
       Math.ceil(
         (prompt.length +
           (currentCode?.length ?? 0) +
-          (annotationsSummary?.length ?? 0)) /
+          (annotationsSummary?.length ?? 0) +
+          (existingDesignContext?.length ?? 0)) /
           4
       ) +
       (image ? 1_200 : 0) +
+      referenceImages.length * 1_000 +
       1_500;
 
     const capped = await runCappedGeneration<GenerateResponse>(
       {
         action,
-        model: forceModel ?? undefined,
+        model: isOpenAILunaMode() ? OPENAI_MODELS.LUNA : (forceModel ?? undefined),
         requestId,
         estimatedInputTokens,
         reason: "ai_design_generate",
@@ -228,20 +262,21 @@ export async function POST(request: NextRequest) {
                 outputTokens: c.outputTokens,
                 thinkingTokens: c.thinkingTokens,
                 cacheReadTokens: c.cachedTokens,
-                outputIncludesThinking: false,
+                outputIncludesThinking: inferProviderFromModel(c.model) === "openai",
               },
             }));
           }
+          const usedModel = r.model || GENERATION_CAPS[action].defaultModel;
           return [
             {
               stage: r.telemetry?.stage ?? "build",
-              model: r.model || GENERATION_CAPS[action].defaultModel,
+              model: usedModel,
               usage: {
                 inputTokens: r.usage.inputTokens,
                 outputTokens: r.usage.outputTokens,
                 thinkingTokens: r.usage.thinkingTokens,
                 cacheReadTokens: r.usage.cachedTokens,
-                outputIncludesThinking: false,
+                outputIncludesThinking: inferProviderFromModel(usedModel) === "openai",
               },
             },
           ];
@@ -252,8 +287,10 @@ export async function POST(request: NextRequest) {
           projectId,
           prompt,
           image,
+          referenceImages: referenceImages.length > 0 ? referenceImages : undefined,
           annotationsSummary,
           currentCode,
+          existingDesignContext,
           previousInteractionId,
           styleGuide,
           forceModel,

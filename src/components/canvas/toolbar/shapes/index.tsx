@@ -74,19 +74,19 @@ const tools: Array<{
 const ToolBarShapes = () => {
   const { currentTool, selectTool } = useCanvas()
   return (
-    <div className="relative flex flex-col items-center gap-1.5 rounded-full p-2 overflow-hidden backdrop-blur-2xl backdrop-saturate-[180%] bg-gradient-to-b from-[#17152E]/58 via-[#0F0E1D]/64 to-[#090813]/74 border border-[#A5B4FC]/22 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.88),0_0_38px_-14px_rgba(124,58,237,0.32),inset_0_1px_0_rgba(255,255,255,0.22),inset_0_-1px_0_rgba(139,92,246,0.14),inset_0_0_26px_-14px_rgba(139,92,246,0.34)]">
+    <div className="relative flex flex-col items-center gap-1.5 rounded-full p-2 overflow-hidden backdrop-blur-2xl backdrop-saturate-[160%] bg-gradient-to-b from-[#13131E]/74 via-[#0D0D16]/80 to-[#090910]/86 border border-white/[0.11] shadow-[0_20px_52px_-16px_rgba(0,0,0,0.88),0_0_24px_-14px_rgba(99,102,241,0.12),inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-1px_0_rgba(255,255,255,0.04)]">
       {/* Liquid-glass top specular edge highlight */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-[#E0E7FF]/50 to-transparent"
+        className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
       />
-      {/* Subtle internal purple/indigo glass refraction */}
+      {/* Whisper-soft internal indigo glass refraction */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 rounded-full overflow-hidden"
       >
-        <div className="absolute -top-6 -left-6 w-20 h-28 rounded-full bg-[#8B5CF6]/[0.16] blur-2xl" />
-        <div className="absolute -bottom-8 -right-6 w-20 h-28 rounded-full bg-[#6366F1]/[0.14] blur-2xl" />
+        <div className="absolute -top-6 -left-6 w-20 h-28 rounded-full bg-[#8B5CF6]/[0.05] blur-2xl" />
+        <div className="absolute -bottom-8 -right-6 w-20 h-28 rounded-full bg-[#6366F1]/[0.04] blur-2xl" />
       </div>
 
       {tools.map((tool) => (
@@ -98,8 +98,8 @@ const ToolBarShapes = () => {
           className={cn(
             'relative z-10 cursor-pointer rounded-full w-10 h-10 p-0 flex items-center justify-center transition-all duration-200',
             currentTool === tool.id
-              ? 'text-white bg-[#6366F1]/25 border border-[#A5B4FC]/38 shadow-[0_0_18px_-4px_rgba(124,58,237,0.65),inset_0_1px_0_rgba(255,255,255,0.25)] hover:bg-[#6366F1]/32 hover:text-white'
-              : 'text-[#C7C4D8]/75 hover:text-white hover:bg-[#8B5CF6]/18 border border-transparent hover:border-[#A5B4FC]/18'
+              ? 'text-white bg-[#6366F1]/18 border border-[#C3C0FF]/28 shadow-[0_0_12px_-4px_rgba(99,102,241,0.35),inset_0_1px_0_rgba(255,255,255,0.18)] hover:bg-[#6366F1]/24 hover:text-white'
+              : 'text-[#C7C4D8]/75 hover:text-white hover:bg-white/[0.08] border border-transparent hover:border-white/[0.1]'
           )}
           title={`${tool.label} - ${tool.description}`}
         >

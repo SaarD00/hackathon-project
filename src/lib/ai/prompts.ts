@@ -67,6 +67,8 @@ export function buildNewScreenPromptText(params: {
   styleGuide?: StyleGuideContext | null;
   spec?: ExtractedLayoutSpec | null;
   validationErrors?: string[] | null;
+  referenceImageCount?: number;
+  existingDesignContext?: string | null;
 }): string {
   const parts: string[] = [];
 
@@ -82,6 +84,20 @@ export function buildNewScreenPromptText(params: {
 
   if (params.spec) {
     parts.push(`Extracted Layout Spec:\n${JSON.stringify(params.spec)}`);
+  }
+
+  if (params.existingDesignContext && params.existingDesignContext.trim()) {
+    parts.push(
+      `Existing Screens in This Project (DESIGN CONSISTENCY CONTEXT — reuse this exact color palette, surface/border styling, typography hierarchy, button/card/nav visual language, and brand voice so this new screen feels seamlessly part of the same product):\n${params.existingDesignContext.trim()}`
+    );
+  }
+
+  if (params.referenceImageCount && params.referenceImageCount > 0) {
+    parts.push(
+      `Image Roles (IMPORTANT — follow strictly):\n` +
+        `- Image 1 (LAYOUT FRAME): Follow its exact spatial layout, section order, grid columns, and content hierarchy.\n` +
+        `- Next ${params.referenceImageCount} image${params.referenceImageCount === 1 ? "" : "s"} (STYLE & COMPONENT REFERENCE): Extract colors, surface tones, typography feel, border radius, shadows, buttons, cards, badges, and component styling ONLY. Do NOT copy the reference image's page layout — apply its visual language onto Image 1's layout.`
+    );
   }
 
   const trimmed = params.userPrompt.trim();
@@ -106,6 +122,8 @@ export function buildEditPatchPromptText(params: {
   annotationsSummary?: string | null;
   styleGuide?: StyleGuideContext | null;
   patchErrors?: string[] | null;
+  referenceImageCount?: number;
+  existingDesignContext?: string | null;
 }): string {
   const parts: string[] = [];
 
@@ -114,6 +132,18 @@ export function buildEditPatchPromptText(params: {
   }
 
   parts.push(`Edit Request:\n${params.userPrompt.trim()}`);
+
+  if (params.existingDesignContext && params.existingDesignContext.trim()) {
+    parts.push(
+      `Existing Screens in This Project (DESIGN CONSISTENCY CONTEXT — reuse this exact color palette, surface/border styling, typography hierarchy, button/card/nav visual language, and brand voice so this new screen feels seamlessly part of the same product):\n${params.existingDesignContext.trim()}`
+    );
+  }
+
+  if (params.referenceImageCount && params.referenceImageCount > 0) {
+    parts.push(
+      `Attached Style & Component Reference (${params.referenceImageCount} image${params.referenceImageCount === 1 ? "" : "s"}): Borrow colors, typography, radii, shadows, and component visual styling from the reference image(s) while keeping the current layout structure intact unless asked otherwise.`
+    );
+  }
 
   if (params.annotationsSummary && params.annotationsSummary.trim()) {
     parts.push(
@@ -141,15 +171,25 @@ export type MultimodalInputPart =
  */
 export function buildMultimodalInput(
   text: string,
-  image?: ImagePayload | null
+  image?: ImagePayload | null,
+  referenceImages?: ImagePayload[] | null
 ): string | MultimodalInputPart[] {
-  if (!image) return text;
-  return [
-    { type: "text", text },
-    {
+  const refs = (referenceImages ?? []).filter(Boolean);
+  if (!image && refs.length === 0) return text;
+  const parts: MultimodalInputPart[] = [{ type: "text", text }];
+  if (image) {
+    parts.push({
       type: "image",
       data: image.base64,
       mime_type: image.mimeType,
-    },
-  ];
+    });
+  }
+  for (const ref of refs) {
+    parts.push({
+      type: "image",
+      data: ref.base64,
+      mime_type: ref.mimeType,
+    });
+  }
+  return parts;
 }

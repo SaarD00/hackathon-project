@@ -3,10 +3,11 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { runDiffOnlyEdit, runSingleShotBuild } from "./builder";
 import { isRateLimitError, QuotaExhaustedError } from "./client";
-import { getAIConfig, PREFLIGHT_LIMITS } from "./config";
+import { getAIConfig, isOpenAILunaMode, OPENAI_MODELS, PREFLIGHT_LIMITS } from "./config";
 import { applyPatchBlocks } from "./patch";
 import { checkDevRateLimit, validateRequestTextLimits } from "./preflight";
 import { computeSimulatedCostUsd, computeSimulatedCredits } from "./pricing";
+import { syncProjectStyleGuideFromCode } from "./style-sync";
 import { extractLayoutSpec, triageRequest } from "./triage";
 import { validateGeneratedTsx } from "./validate";
 import type {
@@ -204,6 +205,11 @@ export async function runDesignToCodePipeline(
   }
 
   // Stage 1: zero-output-token triage + optional spec extraction
+  req.onStreamEvent?.({
+    type: "stage",
+    stage: "triage",
+    label: "Analyzing wireframe & intent…",
+  });
   const triage = await triageRequest({
     prompt: req.prompt,
     image: req.image,
@@ -226,6 +232,11 @@ export async function runDesignToCodePipeline(
 
   let extractedSpec = null;
   if (triage.needsSpecExtraction && req.image) {
+    req.onStreamEvent?.({
+      type: "stage",
+      stage: "spec",
+      label: "Extracting layout structure…",
+    });
     const specOut = await extractLayoutSpec({
       prompt: req.prompt,
       image: req.image,
@@ -246,14 +257,30 @@ export async function runDesignToCodePipeline(
   try {
     if (triage.editScope === "new_screen" || !req.currentCode) {
       // Stage 2: single-shot full screen build
+      req.onStreamEvent?.({
+        type: "stage",
+        stage: "building",
+        model: isOpenAILunaMode()
+          ? OPENAI_MODELS.LUNA
+          : req.forceModel?.trim() || (triage.complexity === "simple" ? "gemini-3.5-flash-lite" : "gemini-helium"),
+        label: "Composing UI in real time…",
+      });
       const build = await runSingleShotBuild({
         complexity: triage.complexity,
         userPrompt: req.prompt,
         image: req.image,
+        referenceImages: req.referenceImages,
         styleGuide: req.styleGuide,
         spec: extractedSpec,
+        existingDesignContext: req.existingDesignContext,
         forceModel: req.forceModel,
         maxOutputTokens: req.maxOutputTokens,
+        onDelta: req.onStreamEvent
+          ? (text) => req.onStreamEvent?.({ type: "delta", text })
+          : undefined,
+        onThought: req.onStreamEvent
+          ? (text) => req.onStreamEvent?.({ type: "thought", text })
+          : undefined,
       });
       trackCall("build", build.model, build.usage, build.latencyMs);
       finalModel = build.model;
@@ -262,21 +289,42 @@ export async function runDesignToCodePipeline(
       finalCode = build.text;
 
       // Stage 3: deterministic validation
+      req.onStreamEvent?.({
+        type: "stage",
+        stage: "validating",
+        model: build.model,
+        label: "Validating layout & TypeScript…",
+      });
       validation = validateGeneratedTsx(build.text);
 
       // Single escalation cap (1 retry max) to protect Free Tier quota
       if (!validation.passed && PREFLIGHT_LIMITS.maxEscalationRetries >= 1) {
         escalated = true;
         finalStage = "escalation_build";
+        req.onStreamEvent?.({
+          type: "stage",
+          stage: "escalating",
+          model: isOpenAILunaMode() ? OPENAI_MODELS.LUNA : "gemini-4-hydrogen",
+          label: "Refining syntax & polish…",
+        });
+        req.onStreamEvent?.({ type: "delta", text: "", reset: true });
         const retry = await runSingleShotBuild({
           complexity: "complex",
           userPrompt: req.prompt,
           image: req.image,
+          referenceImages: req.referenceImages,
           styleGuide: req.styleGuide,
           spec: extractedSpec,
+          existingDesignContext: req.existingDesignContext,
           validationErrors: validation.errors,
           isEscalation: true,
           maxOutputTokens: req.maxOutputTokens,
+          onDelta: req.onStreamEvent
+            ? (text) => req.onStreamEvent?.({ type: "delta", text })
+            : undefined,
+          onThought: req.onStreamEvent
+            ? (text) => req.onStreamEvent?.({ type: "thought", text })
+            : undefined,
         });
         trackCall("escalation", retry.model, retry.usage, retry.latencyMs);
         finalModel = retry.model;
@@ -287,21 +335,44 @@ export async function runDesignToCodePipeline(
       }
     } else {
       // Stage 4: diff-only follow-up edit (with optional annotation image + spatial summary)
+      req.onStreamEvent?.({
+        type: "stage",
+        stage: "building",
+        model: isOpenAILunaMode()
+          ? OPENAI_MODELS.LUNA
+          : triage.editScope === "trivial_tweak"
+            ? "gemini-3.5-flash-lite"
+            : "gemini-helium",
+        label: "Applying live design edits…",
+      });
       const edit = await runDiffOnlyEdit({
         editScope: triage.editScope,
         userPrompt: req.prompt,
         currentCode: req.currentCode,
         image: req.image,
+        referenceImages: req.referenceImages,
         annotationsSummary: req.annotationsSummary,
         styleGuide: req.styleGuide,
         previousInteractionId: req.previousInteractionId,
         maxOutputTokens: req.maxOutputTokens,
+        onDelta: req.onStreamEvent
+          ? (text) => req.onStreamEvent?.({ type: "delta", text })
+          : undefined,
+        onThought: req.onStreamEvent
+          ? (text) => req.onStreamEvent?.({ type: "thought", text })
+          : undefined,
       });
       trackCall("diff_edit", edit.model, edit.usage, edit.latencyMs);
       finalModel = edit.model;
       finalInteractionId = edit.interactionId;
       fallbackUsed = edit.fallbackUsed;
 
+      req.onStreamEvent?.({
+        type: "stage",
+        stage: "validating",
+        model: edit.model,
+        label: "Validating patch…",
+      });
       let patchResult = applyPatchBlocks(req.currentCode, edit.text);
       finalPatch = patchResult.blocks.length > 0 ? patchResult.blocks : null;
 
@@ -316,16 +387,30 @@ export async function runDesignToCodePipeline(
       if (!validation.passed && PREFLIGHT_LIMITS.maxEscalationRetries >= 1) {
         escalated = true;
         finalStage = "escalation_edit";
+        req.onStreamEvent?.({
+          type: "stage",
+          stage: "escalating",
+          model: isOpenAILunaMode() ? OPENAI_MODELS.LUNA : "gemini-4-hydrogen",
+          label: "Refining patch & validating…",
+        });
+        req.onStreamEvent?.({ type: "delta", text: "", reset: true });
         const retryEdit = await runDiffOnlyEdit({
           editScope: "structural_edit",
           userPrompt: req.prompt,
           currentCode: req.currentCode,
           image: req.image,
+          referenceImages: req.referenceImages,
           annotationsSummary: req.annotationsSummary,
           styleGuide: req.styleGuide,
           previousInteractionId: finalInteractionId,
           patchErrors: validation.errors,
           isEscalation: true,
+          onDelta: req.onStreamEvent
+            ? (text) => req.onStreamEvent?.({ type: "delta", text })
+            : undefined,
+          onThought: req.onStreamEvent
+            ? (text) => req.onStreamEvent?.({ type: "thought", text })
+            : undefined,
         });
         trackCall("escalation_edit", retryEdit.model, retryEdit.usage, retryEdit.latencyMs);
         finalModel = retryEdit.model;
@@ -358,6 +443,15 @@ export async function runDesignToCodePipeline(
     const refunded = !validation.passed;
     const simulatedCredits = refunded ? 0 : computeSimulatedCredits(roundedCost);
     const totalLatencyMs = Date.now() - startedAt;
+
+    // Continuously keep the project's Style Guide & Typography synced with the latest generated/edited screen
+    if (validation.passed && finalCode) {
+      await syncProjectStyleGuideFromCode({
+        projectId: req.projectId,
+        code: finalCode,
+        convexToken: req.convexToken,
+      });
+    }
 
     await persistTelemetry(
       {

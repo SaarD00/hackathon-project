@@ -155,6 +155,9 @@ export interface DisplayCreditsSummary {
   reserved: number;
   billed: number;
   refunded: number;
+  balanceBefore?: number;
+  balanceAfter?: number;
+  enforced?: boolean;
 }
 
 /**
@@ -309,6 +312,7 @@ export async function runCappedGeneration<T>(
         reserved: toDisplayCredits(settlement.reserveCapSub),
         billed: toDisplayCredits(settlement.billedSub),
         refunded: toDisplayCredits(settlement.refundSub),
+        enforced: false,
       },
       totalRawAiCostUsd,
       callBreakdown,
@@ -348,9 +352,13 @@ export async function runCappedGeneration<T>(
     throw new InsufficientCreditsError(debit.balance, cap.reserveCapSub);
   }
 
+  // Exact balance before this generation reserved `debit.debitMonthly + debit.debitTopUp`
+  const reservedSub = debit.debitMonthly + debit.debitTopUp;
+  const balanceBeforeSub = debit.balance + reservedSub;
+
   const performFullRefund = async (failureReason: string) => {
     try {
-      await adapter.refund({
+      return await adapter.refund({
         userId: resolvedUserId,
         debitMonthly: debit.debitMonthly,
         debitTopUp: debit.debitTopUp,
@@ -365,6 +373,7 @@ export async function runCappedGeneration<T>(
       });
     } catch (refundErr) {
       console.error("Failed to refund reserved sub-credits:", refundErr);
+      return null;
     }
   };
 
@@ -373,13 +382,13 @@ export async function runCappedGeneration<T>(
     const { callBreakdown, totalRawAiCostUsd } = summarizeUsage(result);
 
     if (options.isFailureResult?.(result)) {
-      await performFullRefund("pipeline_returned_failure");
+      const refundRes = await performFullRefund("pipeline_returned_failure");
       const zeroSettlement: SettlementResult = {
         action: options.action,
         reserveCapSub: cap.reserveCapSub,
         minChargeSub: cap.minChargeSub,
         billedSub: 0,
-        refundSub: cap.reserveCapSub,
+        refundSub: reservedSub,
         rawAiCostUsd: totalRawAiCostUsd,
         budgetUsd: Number(((cap.reserveCapSub / 100) * 0.017).toFixed(8)),
         capOverflow: false,
@@ -391,9 +400,12 @@ export async function runCappedGeneration<T>(
         enforced: true,
         settlement: zeroSettlement,
         credits: {
-          reserved: toDisplayCredits(cap.reserveCapSub),
+          reserved: toDisplayCredits(reservedSub),
           billed: 0,
-          refunded: toDisplayCredits(cap.reserveCapSub),
+          refunded: toDisplayCredits(reservedSub),
+          balanceBefore: toDisplayCredits(balanceBeforeSub),
+          balanceAfter: toDisplayCredits(refundRes?.balance ?? balanceBeforeSub),
+          enforced: true,
         },
         totalRawAiCostUsd,
         callBreakdown,
@@ -405,8 +417,9 @@ export async function runCappedGeneration<T>(
       rawAiCostUsd: totalRawAiCostUsd,
     });
 
+    let settleRes: CreditSettleResponse | null = null;
     try {
-      await adapter.settle({
+      settleRes = await adapter.settle({
         userId: resolvedUserId,
         idempotencyKey: settleKey,
         consumeIdempotencyKey: consumeKey,
@@ -431,15 +444,31 @@ export async function runCappedGeneration<T>(
       console.error("Failed to settle reserved sub-credits:", settleErr);
     }
 
+    // Derive final billed/refunded from the actual ledger settlement so math is always exact:
+    // reservedSub - actualRefundSub === actualBilledSub, and balanceBefore - actualBilledSub === balanceAfter
+    const actualRefundSub =
+      settleRes && settleRes.settled
+        ? settleRes.refundMonthly + settleRes.refundTopUp
+        : 0;
+    const actualBilledSub = Math.max(0, reservedSub - actualRefundSub);
+    const balanceAfterSub = settleRes?.balance ?? debit.balance;
+
     return {
       result,
       maxOutputTokens,
       enforced: true,
-      settlement,
+      settlement: {
+        ...settlement,
+        billedSub: actualBilledSub,
+        refundSub: actualRefundSub,
+      },
       credits: {
-        reserved: toDisplayCredits(settlement.reserveCapSub),
-        billed: toDisplayCredits(settlement.billedSub),
-        refunded: toDisplayCredits(settlement.refundSub),
+        reserved: toDisplayCredits(reservedSub),
+        billed: toDisplayCredits(actualBilledSub),
+        refunded: toDisplayCredits(actualRefundSub),
+        balanceBefore: toDisplayCredits(balanceBeforeSub),
+        balanceAfter: toDisplayCredits(balanceAfterSub),
+        enforced: true,
       },
       totalRawAiCostUsd,
       callBreakdown,

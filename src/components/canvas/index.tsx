@@ -11,6 +11,7 @@ import { LinePreview } from "./shapes/line/preview";
 import { FramePreview } from "./shapes/frame/preview";
 import { FreeDrawStrokePreview } from "./shapes/stroke/preview";
 import { SelectionOverlay } from "./shapes/selection";
+import { SnapGuidesOverlay } from "./shapes/snap-guides";
 import ReactiveDotGrid from "./reactive-dot-grid";
 
 const InfiniteCanvas = () => {
@@ -23,6 +24,9 @@ const InfiniteCanvas = () => {
         onPointerMove,
         onPointerUp,
         onPointerCancel,
+        onPointerLeave,
+        hoveredShapeId,
+        snapGuides,
         attachCanvasRef,
         getDraftShape,
         getFreeDrawPoints,
@@ -62,6 +66,7 @@ const InfiniteCanvas = () => {
                 }}
                 onPointerDown={onPointerDown}
                 onPointerCancel={onPointerCancel}
+                onPointerLeave={onPointerLeave}
                 onContextMenu={(e) => e.preventDefault()}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
@@ -82,17 +87,38 @@ const InfiniteCanvas = () => {
                     }}
                 >
                     {shapes.map((shape) => (
-                        <ShapeRenderer
+                        <div
                             key={shape.id}
-                            shape={shape}
-                            exportDesign={ExportDesign}
-                        />
+                            data-shape-id={shape.id}
+                            className="absolute top-0 left-0 pointer-events-none"
+                        >
+                            <ShapeRenderer
+                                shape={shape}
+                                exportDesign={ExportDesign}
+                            />
+                        </div>
                     ))}
 
                     {shapes.map((shape) => (
-
-                        <SelectionOverlay isSelected={!!selectedShapes[shape.id]} key={`selection-${shape.id}`} shape={shape} />
+                        <div
+                            key={`selection-${shape.id}`}
+                            data-overlay-id={shape.id}
+                            className="absolute top-0 left-0 pointer-events-none"
+                        >
+                            <SelectionOverlay
+                                shape={shape}
+                                isSelected={!!selectedShapes[shape.id]}
+                                isHovered={hoveredShapeId === shape.id}
+                                isEraser={currentTool === "eraser"}
+                                viewportScale={viewport.scale}
+                            />
+                        </div>
                     ))}
+
+                    <SnapGuidesOverlay
+                        guides={snapGuides}
+                        viewportScale={viewport.scale}
+                    />
 
                     {draftShape && draftShape.type === "rect" && (
                         <RectanglePreview startWorld={draftShape.startWorld} currentWorld={draftShape.currentWorld} />

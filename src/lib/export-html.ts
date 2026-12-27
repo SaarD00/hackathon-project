@@ -63,16 +63,37 @@ export function buildStandaloneHtmlDoc(params: {
   const previewReporter =
     isPreview && shapeId
       ? `
+        let lastReportedHeight = 0;
         function reportHeight() {
-            const h = Math.max(240, document.documentElement.scrollHeight);
-            window.parent.postMessage({ type: 'iframe-height', shapeId: '${shapeId}', height: h }, '*');
+            const root = document.getElementById('root');
+            const rootRectH = root ? Math.ceil(root.getBoundingClientRect().height) : 0;
+            const rootScrollH = root ? root.scrollHeight : 0;
+            const bodyScrollH = document.body ? document.body.scrollHeight : 0;
+            const docScrollH = document.documentElement ? document.documentElement.scrollHeight : 0;
+            const h = Math.max(720, rootRectH, rootScrollH, bodyScrollH, docScrollH);
+            if (Math.abs(h - lastReportedHeight) > 4) {
+                lastReportedHeight = h;
+                window.parent.postMessage({ type: 'iframe-height', shapeId: '${shapeId}', height: h }, '*');
+            }
         }`
       : `function reportHeight() {}`;
 
   const observeSnippet = isPreview
     ? `
-            setTimeout(reportHeight, 250);
-            new MutationObserver(() => setTimeout(reportHeight, 120))
+            setTimeout(reportHeight, 120);
+            setTimeout(reportHeight, 350);
+            setTimeout(reportHeight, 800);
+            setTimeout(reportHeight, 1500);
+            window.addEventListener('load', () => setTimeout(reportHeight, 100));
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => setTimeout(reportHeight, 80)).catch(() => {});
+            }
+            const rootEl = document.getElementById('root');
+            if (rootEl && typeof ResizeObserver !== 'undefined') {
+                const ro = new ResizeObserver(() => reportHeight());
+                ro.observe(rootEl);
+            }
+            new MutationObserver(() => setTimeout(reportHeight, 100))
                 .observe(document.documentElement, { childList: true, subtree: true, attributes: true });`
     : "";
 
@@ -90,10 +111,11 @@ export function buildStandaloneHtmlDoc(params: {
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
+        html, body {
             font-family: 'Inter', sans-serif;
-            ${isPreview ? `overflow: hidden;\n            width: ${designWidth}px;` : "min-height: 100vh;"}
+            ${isPreview ? `overflow-x: hidden;\n            overflow-y: visible;\n            width: ${designWidth}px;\n            height: auto;\n            min-height: 0;` : "min-height: 100vh;"}
         }
+        #root { width: 100%; height: auto; }
     </style>
 </head>
 <body>

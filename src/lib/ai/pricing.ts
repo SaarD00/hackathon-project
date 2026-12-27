@@ -42,6 +42,14 @@ export const MODEL_PRICING_USD_PER_1M: Record<string, ModelPricing> = {
     provider: "google",
   },
 
+  // Active OpenAI model (current dev mode)
+  "gpt-6-luna": {
+    inputPer1M: 0.1,
+    outputPer1M: 0.5,
+    cachedInputPer1M: 0.01,
+    provider: "openai",
+  },
+
   // Future stubbed paid-tier models (inactive unless ENABLE_PAID_PROVIDERS=true)
   "claude-sonnet-5-6": {
     inputPer1M: 3.0,
@@ -103,10 +111,13 @@ export function computeSimulatedCostUsd(
   const uncachedInputTokens = inputTokens - cachedTokens;
   const outputTokens = Math.max(0, usage.outputTokens || 0);
   const thinkingTokens = Math.max(0, usage.thinkingTokens || 0);
+  // OpenAI's output_tokens already includes reasoning_tokens; Gemini reports them separately.
+  const billableOutputTokens =
+    rate.provider === "openai" ? outputTokens : outputTokens + thinkingTokens;
 
   const inputCost = (uncachedInputTokens / 1_000_000) * rate.inputPer1M;
   const cachedCost = (cachedTokens / 1_000_000) * rate.cachedInputPer1M;
-  const outputCost = ((outputTokens + thinkingTokens) / 1_000_000) * rate.outputPer1M;
+  const outputCost = (billableOutputTokens / 1_000_000) * rate.outputPer1M;
 
   return Number((inputCost + cachedCost + outputCost).toFixed(6));
 }

@@ -1,6 +1,6 @@
 "use client"
 import React, { useState, useEffect, useRef } from 'react'
-import { Plus, Mic, ArrowUp, ChevronDown, Loader2, Check, Layers, Sparkles } from 'lucide-react'
+import { Plus, Mic, ArrowUp, ChevronDown, Loader2, Check, Layers, Sparkles, X, ImagePlus } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useMutation } from 'convex/react'
 import { nanoid } from '@reduxjs/toolkit'
@@ -24,11 +24,50 @@ const PromptWindow = () => {
     const [manualExpand, setManualExpand] = useState(false)
     const [eyeOffset, setEyeOffset] = useState({ x: 0, y: 0 })
     const [eyeMood, setEyeMood] = useState<'happy' | 'open' | 'blink'>('happy')
+    const [refImages, setRefImages] = useState<Array<{ id: string; file: File; url: string }>>([])
+    const [isDraggingRef, setIsDraggingRef] = useState(false)
 
     const containerRef = useRef<HTMLDivElement>(null)
     const dropdownRef = useRef<HTMLDivElement>(null)
     const dropdownMenuRef = useRef<HTMLDivElement>(null)
     const inputRef = useRef<HTMLInputElement>(null)
+    const fileInputRef = useRef<HTMLInputElement>(null)
+
+    const MAX_REF_IMAGES = 4
+
+    const addReferenceFiles = (files: FileList | File[]) => {
+        const list = Array.from(files).filter((f) =>
+            /^image\/(png|jpeg|webp)$/i.test(f.type)
+        )
+        if (list.length === 0) return
+        setRefImages((prev) => {
+            const remaining = Math.max(0, MAX_REF_IMAGES - prev.length)
+            if (remaining === 0) return prev
+            const additions = list.slice(0, remaining).map((file) => ({
+                id: nanoid(),
+                file,
+                url: URL.createObjectURL(file),
+            }))
+            return [...prev, ...additions]
+        })
+    }
+
+    const removeReferenceImage = (id: string) => {
+        setRefImages((prev) => {
+            const target = prev.find((item) => item.id === id)
+            if (target) URL.revokeObjectURL(target.url)
+            return prev.filter((item) => item.id !== id)
+        })
+    }
+
+    // Cleanup object URLs on unmount
+    const refImagesRef = useRef(refImages)
+    refImagesRef.current = refImages
+    useEffect(() => {
+        return () => {
+            refImagesRef.current.forEach((item) => URL.revokeObjectURL(item.url))
+        }
+    }, [])
 
     const selectedIds = Object.keys(selectedShapes)
     const selectedShape = selectedIds.length === 1 ? shapes.find(s => s.id === selectedIds[0]) : undefined
@@ -42,7 +81,7 @@ const PromptWindow = () => {
 
     const { handleGenerateDesign, isGenerating } = useFrame(isPromptable ? selectedShape : undefined)
 
-    const canSubmit = isPromptable && !isGenerating && (Boolean(inputValue.trim()) || annotationCount > 0)
+    const canSubmit = isPromptable && !isGenerating && (Boolean(inputValue.trim()) || annotationCount > 0 || refImages.length > 0)
 
     const isExpanded = isPromptable || manualExpand || isGenerating
 
@@ -185,11 +224,16 @@ const PromptWindow = () => {
 
     const handleSubmit = async () => {
         const rawPrompt = inputValue.trim()
-        const promptText = rawPrompt || (annotationCount > 0
-            ? 'Apply the visual annotations drawn over this UI.'
-            : '')
+        const promptText = rawPrompt || (refImages.length > 0
+            ? 'Use the frame for layout and apply the style, colors, and component aesthetics from the attached reference image(s).'
+            : annotationCount > 0
+                ? 'Apply the visual annotations drawn over this UI.'
+                : '')
         if (!isPromptable || !promptText || isGenerating || !selectedShape) return
 
+        const attachedFiles = refImages.map((r) => r.file)
+        refImages.forEach((r) => URL.revokeObjectURL(r.url))
+        setRefImages([])
         setInputValue('')
         setIsDropdownOpen(false)
 
@@ -272,7 +316,7 @@ const PromptWindow = () => {
         }
 
         try {
-            const generatedId = await handleGenerateDesign(promptText)
+            const generatedId = await handleGenerateDesign(promptText, attachedFiles)
             const doneContent = isFrameSelected
                 ? `Created UI variation from ${targetLabel}.`
                 : 'Updated design variation ready on canvas.'
@@ -367,7 +411,7 @@ const PromptWindow = () => {
                     } : undefined}
                     className={`relative overflow-hidden backdrop-blur-2xl backdrop-saturate-[180%] border transition-[width,height,border-radius,border-color,box-shadow,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] bg-gradient-to-b from-[#17152E]/62 via-[#0F0E1D]/68 to-[#090813]/78 ${
                         isExpanded
-                            ? 'w-[min(calc(100vw-2rem),560px)] h-[108px] rounded-[20px] border-[#A5B4FC]/30 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.88),0_0_46px_-12px_rgba(124,58,237,0.38),inset_0_1px_0_rgba(255,255,255,0.22),inset_0_-1px_0_rgba(139,92,246,0.16),inset_0_0_30px_-14px_rgba(139,92,246,0.38)] focus-within:border-[#C3C0FF]/48 focus-within:shadow-[0_28px_72px_-14px_rgba(0,0,0,0.92),0_0_56px_-10px_rgba(124,58,237,0.48),inset_0_1px_0_rgba(255,255,255,0.28),inset_0_0_34px_-12px_rgba(139,92,246,0.44)]'
+                            ? `w-[min(calc(100vw-2rem),560px)] ${refImages.length > 0 ? 'h-[164px]' : 'h-[108px]'} rounded-[20px] border-[#A5B4FC]/30 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.88),0_0_46px_-12px_rgba(124,58,237,0.38),inset_0_1px_0_rgba(255,255,255,0.22),inset_0_-1px_0_rgba(139,92,246,0.16),inset_0_0_30px_-14px_rgba(139,92,246,0.38)] focus-within:border-[#C3C0FF]/48 focus-within:shadow-[0_28px_72px_-14px_rgba(0,0,0,0.92),0_0_56px_-10px_rgba(124,58,237,0.48),inset_0_1px_0_rgba(255,255,255,0.28),inset_0_0_34px_-12px_rgba(139,92,246,0.44)]`
                             : 'w-[60px] h-[60px] rounded-[20px] cursor-pointer border-[#A5B4FC]/28 shadow-[0_20px_48px_-14px_rgba(0,0,0,0.88),0_0_34px_-10px_rgba(124,58,237,0.38),inset_0_1px_0_rgba(255,255,255,0.26),inset_0_-1px_0_rgba(139,92,246,0.18),inset_0_0_24px_-10px_rgba(139,92,246,0.36)] hover:scale-[1.06] hover:border-[#C3C0FF]/45 hover:shadow-[0_22px_54px_-12px_rgba(0,0,0,0.92),0_0_42px_-8px_rgba(139,92,246,0.52),inset_0_1px_0_rgba(255,255,255,0.32),inset_0_0_28px_-8px_rgba(139,92,246,0.46)] active:scale-[0.97]'
                     }`}
                 >
@@ -505,12 +549,76 @@ const PromptWindow = () => {
 
                     {/* EXPANDED 2-ROW PROMPT BAR */}
                     <div
-                        className={`relative z-10 w-[min(calc(100vw-2rem),560px)] h-[108px] flex flex-col justify-between transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        onDragOver={(e) => {
+                            if (!isPromptable || isGenerating) return
+                            e.preventDefault()
+                            setIsDraggingRef(true)
+                        }}
+                        onDragLeave={() => setIsDraggingRef(false)}
+                        onDrop={(e) => {
+                            e.preventDefault()
+                            setIsDraggingRef(false)
+                            if (!isPromptable || isGenerating) return
+                            if (e.dataTransfer?.files?.length) {
+                                addReferenceFiles(e.dataTransfer.files)
+                            }
+                        }}
+                        className={`relative z-10 w-[min(calc(100vw-2rem),560px)] flex flex-col justify-between transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            refImages.length > 0 ? 'min-h-[158px]' : 'h-[108px]'
+                        } ${
+                            isDraggingRef ? 'ring-1 ring-[#7BD0FF]/60 bg-[#6366F1]/10 rounded-[24px]' : ''
+                        } ${
                             isExpanded
                                 ? 'opacity-100 translate-y-0 scale-100 delay-100 pointer-events-auto'
                                 : 'opacity-0 translate-y-2 scale-95 pointer-events-none'
                         }`}
                     >
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            multiple
+                            className="hidden"
+                            onChange={(e) => {
+                                if (e.target.files?.length) {
+                                    addReferenceFiles(e.target.files)
+                                    e.target.value = ''
+                                }
+                            }}
+                        />
+
+                        {/* Reference image strip */}
+                        {refImages.length > 0 && (
+                            <div className="px-4 pt-3 pb-0 flex items-center gap-2 overflow-x-auto">
+                                {refImages.map((img, idx) => (
+                                    <div
+                                        key={img.id}
+                                        className="relative group/ref shrink-0 w-11 h-11 rounded-[10px] overflow-hidden border border-[#C3C0FF]/30 bg-[#0D0D18] shadow-sm"
+                                        title={`Style reference ${idx + 1}: ${img.file.name}`}
+                                    >
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img
+                                            src={img.url}
+                                            alt={`Reference ${idx + 1}`}
+                                            className="w-full h-full object-cover"
+                                        />
+                                        <button
+                                            type="button"
+                                            aria-label={`Remove reference image ${idx + 1}`}
+                                            onClick={() => removeReferenceImage(img.id)}
+                                            className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/75 hover:bg-black text-white flex items-center justify-center opacity-0 group-hover/ref:opacity-100 transition-opacity cursor-pointer"
+                                        >
+                                            <X className="w-2.5 h-2.5" />
+                                        </button>
+                                    </div>
+                                ))}
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#7BD0FF]/12 border border-[#7BD0FF]/25 text-[10px] font-mono text-[#7BD0FF] whitespace-nowrap shrink-0">
+                                    <ImagePlus className="w-2.5 h-2.5" />
+                                    Style ref
+                                </span>
+                            </div>
+                        )}
+
                         {/* Top row: full-width prompt input */}
                         <div className="px-4 pt-3.5 pb-1.5">
                             <input
@@ -518,6 +626,18 @@ const PromptWindow = () => {
                                 type="text"
                                 value={inputValue}
                                 onChange={(e) => setInputValue(e.target.value)}
+                                onPaste={(e) => {
+                                    const files = e.clipboardData?.files
+                                    if (files && files.length > 0) {
+                                        const hasImage = Array.from(files).some((f) =>
+                                            /^image\/(png|jpeg|webp)$/i.test(f.type)
+                                        )
+                                        if (hasImage) {
+                                            e.preventDefault()
+                                            addReferenceFiles(files)
+                                        }
+                                    }
+                                }}
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter') {
                                         void handleSubmit()
@@ -525,7 +645,9 @@ const PromptWindow = () => {
                                 }}
                                 placeholder={
                                     isFrameSelected
-                                        ? `Describe what to generate from ${shapeLabel || 'this frame'}…`
+                                        ? refImages.length > 0
+                                            ? `Describe layout tweaks — style will match ref image${refImages.length > 1 ? 's' : ''}…`
+                                            : `Describe what to generate from ${shapeLabel || 'this frame'}…`
                                         : isGeneratedUISelected
                                             ? annotationCount > 0
                                                 ? `Add notes for ${annotationCount} drawn mark${annotationCount === 1 ? '' : 's'}, or press Enter…`
@@ -542,8 +664,11 @@ const PromptWindow = () => {
                             <div className="flex items-center gap-1 min-w-0">
                                 <button
                                     type="button"
-                                    aria-label="Add attachment"
-                                    className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-[#C7C4D8]/85 hover:text-white hover:bg-[#8B5CF6]/18 transition-colors cursor-pointer"
+                                    aria-label="Add style reference image"
+                                    title={`Attach style reference image (up to ${MAX_REF_IMAGES}) — or paste / drag & drop`}
+                                    disabled={!isPromptable || isGenerating || refImages.length >= MAX_REF_IMAGES}
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-[#C7C4D8]/85 hover:text-white hover:bg-[#8B5CF6]/18 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                     <Plus className="w-[17px] h-[17px]" />
                                 </button>

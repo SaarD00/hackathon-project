@@ -5,7 +5,8 @@ import {
   extractTokenUsage,
   getGeminiClient,
 } from "@/lib/ai/client";
-import { GEMINI_MODELS, getAIConfig } from "@/lib/ai/config";
+import { GEMINI_MODELS, getAIConfig, isOpenAILunaMode, OPENAI_MODELS } from "@/lib/ai/config";
+import { runOpenAIResponses } from "@/lib/ai/providers/openai";
 import { extractRequestId } from "@/lib/billing/gate";
 import {
   BillingAuthRequiredError,
@@ -75,7 +76,7 @@ Return ONLY valid JSON of the form {"pages":[{"filename":"...","html":"..."}]} p
     }>(
       {
         action: "full_page",
-        model: GEMINI_MODELS.FLASH_LITE,
+        model: isOpenAILunaMode() ? OPENAI_MODELS.LUNA : GEMINI_MODELS.FLASH_LITE,
         requestId,
         estimatedInputTokens,
         reason: "multi_page_ai_export",
@@ -95,33 +96,58 @@ Return ONLY valid JSON of the form {"pages":[{"filename":"...","html":"..."}]} p
         ],
       },
       async ({ maxOutputTokens }) => {
-        const ai = getGeminiClient();
-        const cfg = getAIConfig();
+        let rawText = "";
+        let modelUsed = "";
+        let usage = {
+          inputTokens: 0,
+          outputTokens: 0,
+          thinkingTokens: 0,
+          cachedTokens: 0,
+        };
 
-        const exec = await executeWithBackoffAndFallback(
-          GEMINI_MODELS.FLASH_LITE,
-          async (model) => {
-            const interaction = await ai.interactions.create({
-              model,
-              store: false,
-              system_instruction: systemPrompt,
-              input: userPrompt,
-              response_mime_type: "application/json",
-              generation_config: {
-                thinking_level: "low",
-                temperature: 0.1,
-                max_output_tokens: maxOutputTokens,
-              },
-              api_version: cfg.apiVersion,
-            });
-            return {
-              rawText: extractInteractionText(interaction),
-              usage: extractTokenUsage(interaction.usage),
-            };
-          }
-        );
+        if (isOpenAILunaMode()) {
+          const res = await runOpenAIResponses({
+            model: OPENAI_MODELS.LUNA,
+            systemPrompt,
+            userText: userPrompt,
+            maxOutputTokens,
+            jsonMode: true,
+          });
+          rawText = res.text;
+          modelUsed = res.model;
+          usage = res.usage;
+        } else {
+          const ai = getGeminiClient();
+          const cfg = getAIConfig();
 
-        const cleaned = exec.value.rawText
+          const exec = await executeWithBackoffAndFallback(
+            GEMINI_MODELS.FLASH_LITE,
+            async (model) => {
+              const interaction = await ai.interactions.create({
+                model,
+                store: false,
+                system_instruction: systemPrompt,
+                input: userPrompt,
+                response_mime_type: "application/json",
+                generation_config: {
+                  thinking_level: "low",
+                  temperature: 0.1,
+                  max_output_tokens: maxOutputTokens,
+                },
+                api_version: cfg.apiVersion,
+              });
+              return {
+                rawText: extractInteractionText(interaction),
+                usage: extractTokenUsage(interaction.usage),
+              };
+            }
+          );
+          rawText = exec.value.rawText;
+          modelUsed = exec.modelUsed;
+          usage = exec.value.usage;
+        }
+
+        const cleaned = rawText
           .trim()
           .replace(/^```(?:json)?\s*/i, "")
           .replace(/\s*```$/i, "")
@@ -133,8 +159,8 @@ Return ONLY valid JSON of the form {"pages":[{"filename":"...","html":"..."}]} p
         }
         return {
           pages: parsed.pages,
-          modelUsed: exec.modelUsed,
-          usage: exec.value.usage,
+          modelUsed,
+          usage,
         };
       }
     );

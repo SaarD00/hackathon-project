@@ -7,6 +7,14 @@ import {
 } from "@/lib/frame-snapshot";
 import { buildStandaloneHtmlDoc } from "@/lib/export-html";
 import { resizeImageForAI } from "@/lib/client/image-resize";
+import {
+  computeDragSnap,
+  computeResizeSnap,
+  getGroupUnionBounds,
+  getShapeRectBounds,
+  type RectBounds,
+  type SnapGuide,
+} from "@/lib/canvas-snap";
 import type { GenerateResponse } from "@/lib/ai/types";
 import {
   addArrow,
@@ -19,6 +27,8 @@ import {
   addText,
   clearSelection,
   FrameShape,
+  GeneratedUIShape,
+  moveShapes,
   removeShape,
   selectShape,
   setTool,
@@ -73,6 +83,30 @@ export const useCanvas = () => {
   const selectedShapes = useAppSelector((s) => s.shapes.selected);
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [hoveredShapeId, setHoveredShapeId] = useState<string | null>(null);
+  const hoveredShapeIdRef = useRef<string | null>(null);
+  const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
+  const snapGuidesKeyRef = useRef<string>("");
+
+  const updateSnapGuides = (next: SnapGuide[]) => {
+    const key =
+      next.length === 0
+        ? ""
+        : next
+            .map((g) => `${g.orientation}:${Math.round(g.position)}:${g.kind}`)
+            .join("|");
+    if (snapGuidesKeyRef.current !== key) {
+      snapGuidesKeyRef.current = key;
+      setSnapGuides(next);
+    }
+  };
+
+  const updateHoveredShape = (nextId: string | null) => {
+    if (hoveredShapeIdRef.current !== nextId) {
+      hoveredShapeIdRef.current = nextId;
+      setHoveredShapeId(nextId);
+    }
+  };
   const shapesEntities = useAppSelector(
     (state) => state.shapes.shapes.entities,
   );
@@ -101,6 +135,11 @@ export const useCanvas = () => {
   const isResizingRef = useRef(false);
   const isMovingRef = useRef(false);
   const mouseStartRef = useRef<Point | null>(null);
+  const dragDeltaRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
+  const dragRafRef = useRef<number | null>(null);
+  const draggedDomNodesRef = useRef<HTMLElement[]>([]);
+  const dragInitialUnionBoundsRef = useRef<RectBounds | null>(null);
+  const dragOtherShapesRef = useRef<Shape[]>([]);
   const isErasingRef = useRef(false);
   const erasedShapesRef = useRef<Set<string>>(new Set());
 
@@ -324,56 +363,139 @@ export const useCanvas = () => {
           }
           isMovingRef.current = true;
           mouseStartRef.current = world;
+          dragDeltaRef.current = { dx: 0, dy: 0 };
+
+          const recordInitialPosition = (shape: Shape) => {
+            if (initialShapePositionsRef.current[shape.id]) return;
+            if (
+              shape.type === "frame" ||
+              shape.type === "rect" ||
+              shape.type === "ellipse" ||
+              shape.type === "text" ||
+              shape.type === "generatedui"
+            ) {
+              initialShapePositionsRef.current[shape.id] = {
+                x: shape.x,
+                y: shape.y,
+              };
+            } else if (shape.type === "freedraw") {
+              initialShapePositionsRef.current[shape.id] = {
+                points: [...shape.points],
+              };
+            } else if (shape.type === "arrow" || shape.type === "line") {
+              initialShapePositionsRef.current[shape.id] = {
+                startX: shape.startX,
+                startY: shape.startY,
+                endX: shape.endX,
+                endY: shape.endY,
+              };
+            }
+          };
+
+          const isShapeInsideContainer = (
+            child: Shape,
+            container: FrameShape | GeneratedUIShape,
+          ): boolean => {
+            if (child.id === container.id) return false;
+            // Only group non-container elements inside frames / generated UIs
+            if (child.type === "frame" || child.type === "generatedui") {
+              return false;
+            }
+            let cx = 0;
+            let cy = 0;
+            if (child.type === "rect" || child.type === "ellipse") {
+              cx = child.x + child.w / 2;
+              cy = child.y + child.h / 2;
+            } else if (child.type === "text") {
+              cx = child.x + 20;
+              cy = child.y + child.fontSize / 2;
+            } else if (child.type === "arrow" || child.type === "line") {
+              cx = (child.startX + child.endX) / 2;
+              cy = (child.startY + child.endY) / 2;
+            } else if (child.type === "freedraw") {
+              if (child.points.length === 0) return false;
+              let minX = Infinity,
+                maxX = -Infinity,
+                minY = Infinity,
+                maxY = -Infinity;
+              for (const pt of child.points) {
+                if (pt.x < minX) minX = pt.x;
+                if (pt.x > maxX) maxX = pt.x;
+                if (pt.y < minY) minY = pt.y;
+                if (pt.y > maxY) maxY = pt.y;
+              }
+              cx = (minX + maxX) / 2;
+              cy = (minY + maxY) / 2;
+            }
+            return (
+              cx >= container.x &&
+              cx <= container.x + container.w &&
+              cy >= container.y &&
+              cy <= container.y + container.h
+            );
+          };
 
           initialShapePositionsRef.current = {};
-          Object.keys(selectedShapes).forEach((id) => {
-            const shape = state.entities[id];
-            if (shape) {
-              if (
-                shape.type === "frame" ||
-                shape.type === "rect" ||
-                shape.type === "ellipse" ||
-                shape.type === "generatedui"
-              ) {
-                initialShapePositionsRef.current[id] = {
-                  x: shape.x,
-                  y: shape.y,
-                };
-              } else if (shape.type === "freedraw") {
-                initialShapePositionsRef.current[id] = {
-                  points: [...shape.points],
-                };
+
+          // Determine active dragged set (selected shapes + newly hit shape)
+          const activeDraggedShapes: Shape[] = [];
+          if (isAlreadySelected || e.shiftKey) {
+            Object.keys(selectedShapes).forEach((id) => {
+              const s = state.entities[id];
+              if (s) activeDraggedShapes.push(s);
+            });
+          }
+          if (!activeDraggedShapes.some((s) => s.id === hitShape.id)) {
+            activeDraggedShapes.push(hitShape);
+          }
+
+          // Record primary dragged shapes + automatically group children inside any dragged frame / generated UI
+          for (const primary of activeDraggedShapes) {
+            recordInitialPosition(primary);
+            if (primary.type === "frame" || primary.type === "generatedui") {
+              for (const candidate of shapeList) {
+                if (isShapeInsideContainer(candidate, primary)) {
+                  recordInitialPosition(candidate);
+                }
               }
             }
-          });
-
-          if (
-            hitShape.type === "frame" ||
-            hitShape.type === "rect" ||
-            hitShape.type === "ellipse" ||
-            hitShape.type === "generatedui"
-          ) {
-            initialShapePositionsRef.current[hitShape.id] = {
-              x: hitShape.x,
-              y: hitShape.y,
-            };
-          } else if (hitShape.type === "freedraw") {
-            initialShapePositionsRef.current[hitShape.id] = {
-              points: [...hitShape.points],
-            };
-          } else if (hitShape.type === "arrow" || hitShape.type === "line") {
-            initialShapePositionsRef.current[hitShape.id] = {
-              startX: hitShape.startX,
-              startY: hitShape.startY,
-              endX: hitShape.endX,
-              endY: hitShape.endY,
-            };
-          } else if (hitShape.type === "text") {
-            initialShapePositionsRef.current[hitShape.id] = {
-              x: hitShape.x,
-              y: hitShape.y,
-            };
           }
+
+          // Cache DOM wrappers & snapping targets once for zero-Redux GPU translate3d dragging
+          const draggedIds = Object.keys(initialShapePositionsRef.current);
+          const draggedIdSet = new Set(draggedIds);
+          const draggedBoundsList: RectBounds[] = [];
+          for (const id of draggedIds) {
+            const s = state.entities[id];
+            if (s) {
+              const b = getShapeRectBounds(s);
+              if (b) draggedBoundsList.push(b);
+            }
+          }
+          dragInitialUnionBoundsRef.current = getGroupUnionBounds(draggedBoundsList);
+          dragOtherShapesRef.current = shapeList.filter((s) => !draggedIdSet.has(s.id));
+
+          const nodes: HTMLElement[] = [];
+          const rootEl = canvasRef.current;
+          if (rootEl) {
+            for (const id of draggedIds) {
+              const shapeNode = rootEl.querySelector<HTMLElement>(
+                `[data-shape-id="${id}"]`,
+              );
+              if (shapeNode) {
+                shapeNode.style.willChange = "transform";
+                nodes.push(shapeNode);
+              }
+              const overlayNode = rootEl.querySelector<HTMLElement>(
+                `[data-overlay-id="${id}"]`,
+              );
+              if (overlayNode) {
+                overlayNode.style.willChange = "transform";
+                nodes.push(overlayNode);
+              }
+            }
+          }
+          draggedDomNodesRef.current = nodes;
         } else {
           if (!e.shiftKey) {
             dispatch(clearSelection());
@@ -431,6 +553,7 @@ export const useCanvas = () => {
     const world = screenToWorld(local, viewport.translate, viewport.scale);
 
     if (viewport.mode === "panning" || viewport.mode === "shiftPanning") {
+      updateHoveredShape(null);
       schedulePanMove(local);
       return;
     }
@@ -448,83 +571,66 @@ export const useCanvas = () => {
       mouseStartRef.current &&
       currentTool === "select"
     ) {
-      const dx = world.x - mouseStartRef.current.x;
-      const dy = world.y - mouseStartRef.current.y;
-      Object.keys(initialShapePositionsRef.current).forEach((id) => {
-        const initialPos = initialShapePositionsRef.current[id];
-        const shape = state.entities[id];
+      const rawDx = world.x - mouseStartRef.current.x;
+      const rawDy = world.y - mouseStartRef.current.y;
 
-        if (shape && initialPos) {
-          if (
-            shape.type === "frame" ||
-            shape.type === "rect" ||
-            shape.type === "ellipse" ||
-            shape.type === "text" ||
-            shape.type === "generatedui"
-          ) {
-            if (
-              typeof initialPos.x === "number" &&
-              typeof initialPos.y === "number"
-            ) {
-              dispatch(
-                updateShape({
-                  id,
-                  patch: {
-                    x: initialPos.x + dx,
-                    y: initialPos.y + dy,
-                  },
-                }),
-              );
-            }
-          } else if (shape.type === "freedraw") {
-            const initialPoints = initialPos.points;
+      let finalDx = rawDx;
+      let finalDy = rawDy;
+      if (dragInitialUnionBoundsRef.current) {
+        const snapped = computeDragSnap({
+          initialBounds: dragInitialUnionBoundsRef.current,
+          rawDx,
+          rawDy,
+          otherShapes: dragOtherShapesRef.current,
+          viewportScale: viewport.scale,
+          disableSnap: e.altKey,
+        });
+        finalDx = snapped.dx;
+        finalDy = snapped.dy;
+        updateSnapGuides(snapped.guides);
+      }
+      dragDeltaRef.current = { dx: finalDx, dy: finalDy };
 
-            if (initialPoints) {
-              const newPoints = initialPoints.map((point: Point) => ({
-                x: point.x + dx,
-                y: point.y + dy,
-              }));
-
-              dispatch(
-                updateShape({
-                  id,
-                  patch: {
-                    points: newPoints,
-                  },
-                }),
-              );
-            }
-          } else if (shape.type === "arrow" || shape.type === "line") {
-            if (
-              typeof initialPos.startX === "number" &&
-              typeof initialPos.startY === "number" &&
-              typeof initialPos.endX === "number" &&
-              typeof initialPos.endY === "number"
-            ) {
-              dispatch(
-                updateShape({
-                  id,
-                  patch: {
-                    startX: initialPos.startX + dx,
-                    startY: initialPos.startY + dy,
-                    endX: initialPos.endX + dx,
-                    endY: initialPos.endY + dy,
-                  },
-                }),
-              );
-            }
+      if (dragRafRef.current === null && typeof window !== "undefined") {
+        dragRafRef.current = window.requestAnimationFrame(() => {
+          dragRafRef.current = null;
+          const { dx: curDx, dy: curDy } = dragDeltaRef.current;
+          const transform = `translate3d(${curDx}px, ${curDy}px, 0)`;
+          for (const node of draggedDomNodesRef.current) {
+            node.style.transform = transform;
           }
-        }
-      });
+        });
+      }
+      updateHoveredShape(null);
+      return;
     }
     if (isDrawingRef.current) {
+      updateHoveredShape(null);
       if (draftShapeRef.current) {
         draftShapeRef.current.currentWorld = world;
         requestRender();
       } else if (currentTool === "freedraw" && freeDrawRef.current) {
         freeDrawRef.current.push(world);
       }
+      return;
     }
+
+    if (isMovingRef.current || isErasingRef.current || resizeDataRef.current) {
+      updateHoveredShape(null);
+      return;
+    }
+
+    // Figma / Stitch-style live hover hit-testing when idle with select or eraser tool
+    if (currentTool === "select" || currentTool === "eraser") {
+      const hit = getShapeAtPoint(world);
+      updateHoveredShape(hit ? hit.id : null);
+    } else {
+      updateHoveredShape(null);
+    }
+  };
+
+  const onPointerLeave: React.PointerEventHandler<HTMLDivElement> = () => {
+    updateHoveredShape(null);
   };
 
   const finalDrawing = () => {
@@ -546,8 +652,10 @@ export const useCanvas = () => {
           dispatch(addFrame({ x, y, w, h }));
         } else if (draft.type === "rect") {
           dispatch(addRect({ x, y, w, h }));
+          dispatch(setTool("select"));
         } else if (draft.type === "ellipse") {
           dispatch(addEllipse({ x, y, w, h }));
+          dispatch(setTool("select"));
         } else if (draft.type === "arrow") {
           dispatch(
             addArrow({
@@ -557,6 +665,7 @@ export const useCanvas = () => {
               endY: draft.currentWorld.y,
             }),
           );
+          dispatch(setTool("select"));
         } else if (draft.type === "line") {
           dispatch(
             addLine({
@@ -566,6 +675,7 @@ export const useCanvas = () => {
               endY: draft.currentWorld.y,
             }),
           );
+          dispatch(setTool("select"));
         }
       }
       draftShapeRef.current = null;
@@ -586,9 +696,90 @@ export const useCanvas = () => {
     }
 
     if (isMovingRef.current) {
+      if (dragRafRef.current !== null && typeof window !== "undefined") {
+        window.cancelAnimationFrame(dragRafRef.current);
+        dragRafRef.current = null;
+      }
+
+      // Clear transient GPU transforms before committing final positions to Redux
+      for (const node of draggedDomNodesRef.current) {
+        node.style.transform = "";
+        node.style.willChange = "";
+      }
+      draggedDomNodesRef.current = [];
+
+      const { dx, dy } = dragDeltaRef.current;
+      if (
+        (dx !== 0 || dy !== 0) &&
+        Number.isFinite(dx) &&
+        Number.isFinite(dy)
+      ) {
+        const updates: Array<{ id: string; changes: Partial<Shape> }> = [];
+        for (const [id, initialPos] of Object.entries(
+          initialShapePositionsRef.current,
+        )) {
+          const shape = state.entities[id];
+          if (!shape || !initialPos) continue;
+          if (
+            shape.type === "frame" ||
+            shape.type === "rect" ||
+            shape.type === "ellipse" ||
+            shape.type === "text" ||
+            shape.type === "generatedui"
+          ) {
+            if (
+              typeof initialPos.x === "number" &&
+              typeof initialPos.y === "number"
+            ) {
+              updates.push({
+                id,
+                changes: {
+                  x: initialPos.x + dx,
+                  y: initialPos.y + dy,
+                },
+              });
+            }
+          } else if (shape.type === "freedraw" && initialPos.points) {
+            updates.push({
+              id,
+              changes: {
+                points: initialPos.points.map((point: Point) => ({
+                  x: point.x + dx,
+                  y: point.y + dy,
+                })),
+              },
+            });
+          } else if (
+            (shape.type === "arrow" || shape.type === "line") &&
+            typeof initialPos.startX === "number" &&
+            typeof initialPos.startY === "number" &&
+            typeof initialPos.endX === "number" &&
+            typeof initialPos.endY === "number"
+          ) {
+            updates.push({
+              id,
+              changes: {
+                startX: initialPos.startX + dx,
+                startY: initialPos.startY + dy,
+                endX: initialPos.endX + dx,
+                endY: initialPos.endY + dy,
+              },
+            });
+          }
+        }
+        if (updates.length > 0) {
+          dispatch(moveShapes(updates));
+          dispatch(commitHistory());
+        }
+      }
+
       isMovingRef.current = false;
       initialShapePositionsRef.current = {};
       mouseStartRef.current = null;
+      dragDeltaRef.current = { dx: 0, dy: 0 };
+      dragInitialUnionBoundsRef.current = null;
+      dragOtherShapesRef.current = [];
+      updateSnapGuides([]);
     }
 
     if (isErasingRef.current) {
@@ -662,14 +853,28 @@ export const useCanvas = () => {
       const e = event as CustomEvent<{
         shapeId: string;
         corner: string;
-        bounds: { x: number; y: number; width: number; height: number };
+        bounds: {
+          x: number;
+          y: number;
+          w?: number;
+          h?: number;
+          width?: number;
+          height?: number;
+        };
       }> & { clientX?: number; clientY?: number };
       const { shapeId, corner, bounds } = e.detail;
+      const safeX = Number.isFinite(bounds.x) ? bounds.x : 0;
+      const safeY = Number.isFinite(bounds.y) ? bounds.y : 0;
+      const rawW = bounds.width ?? bounds.w ?? 0;
+      const rawH = bounds.height ?? bounds.h ?? 0;
+      const safeW = Number.isFinite(rawW) ? Math.max(10, rawW) : 100;
+      const safeH = Number.isFinite(rawH) ? Math.max(10, rawH) : 100;
+
       isResizingRef.current = true;
       resizeDataRef.current = {
         shapeId,
         corner,
-        initialBounds: bounds,
+        initialBounds: { x: safeX, y: safeY, width: safeW, height: safeH },
         startPoint: { x: e.clientX || 0, y: e.clientY || 0 },
       };
     };
@@ -678,7 +883,7 @@ export const useCanvas = () => {
       if (!isResizingRef.current || !resizeDataRef.current) return;
 
       const { shapeId, corner, initialBounds } = resizeDataRef.current;
-      const { clientX, clientY } = e.detail;
+      const { clientX, clientY, altKey } = e.detail;
       const canvasEl = canvasRef.current;
       if (!canvasEl) return;
 
@@ -728,6 +933,37 @@ export const useCanvas = () => {
           newBounds.height = Math.max(10, worldPoint.y - initialBounds.y);
           break;
       }
+
+      if (
+        !Number.isFinite(newBounds.x) ||
+        !Number.isFinite(newBounds.y) ||
+        !Number.isFinite(newBounds.width) ||
+        !Number.isFinite(newBounds.height)
+      ) {
+        return;
+      }
+
+      // Crisp Figma / Excalidraw edge locking + sibling auto-size matching during resize
+      const otherShapesForResize = (
+        Object.values(state.entities) as Array<Shape | undefined>
+      ).filter((s): s is Shape => Boolean(s) && s!.id !== shapeId);
+      const resizeSnapped = computeResizeSnap({
+        bounds: {
+          x: newBounds.x,
+          y: newBounds.y,
+          w: newBounds.width,
+          h: newBounds.height,
+        },
+        corner,
+        otherShapes: otherShapesForResize,
+        viewportScale: viewport.scale,
+        disableSnap: Boolean(altKey),
+      });
+      newBounds.x = resizeSnapped.bounds.x;
+      newBounds.y = resizeSnapped.bounds.y;
+      newBounds.width = resizeSnapped.bounds.w;
+      newBounds.height = resizeSnapped.bounds.h;
+      updateSnapGuides(resizeSnapped.guides);
 
       if (
         shape.type === "frame" ||
@@ -844,6 +1080,7 @@ export const useCanvas = () => {
     const handleResizeEnd = () => {
       isResizingRef.current = false;
       resizeDataRef.current = null;
+      updateSnapGuides([]);
       dispatch(commitHistory());
     };
 
@@ -905,6 +1142,9 @@ export const useCanvas = () => {
     onPointerMove,
     onPointerUp,
     onPointerCancel,
+    onPointerLeave,
+    hoveredShapeId,
+    snapGuides,
 
     attachCanvasRef,
     selectTool,
@@ -931,7 +1171,7 @@ export const useFrame = (shape: Shape | undefined) => {
     ),
   );
 
-  const handleGenerateDesign = useCallback(async (prompt?: string) => {
+  const handleGenerateDesign = useCallback(async (prompt?: string, referenceImages?: File[]) => {
     // Guard clause if shape isn't loaded yet
     if (!shape) return;
     let targetGeneratedUIId = "";
@@ -949,11 +1189,42 @@ export const useFrame = (shape: Shape | undefined) => {
         const ext = resized.type === "image/webp" ? "webp" : "png";
         formData.append("image", resized, `frame-${shape.id}.${ext}`);
 
+        // Attach existing generated UIs on the canvas as visual consistency context
+        // so new frames automatically inherit the project's palette, typography, and component style.
+        const existingUIs = allShapes
+          .filter(
+            (s): s is GeneratedUIShape =>
+              s.type === "generatedui" &&
+              typeof s.uiSpecData === "string" &&
+              s.uiSpecData.trim().length > 80 &&
+              !s.isStreaming &&
+              !s.uiSpecData.includes("Generation failed")
+          )
+          .slice(-2);
+
+        if (existingUIs.length > 0) {
+          const contextBlocks = existingUIs.map((ui, idx) => {
+            const code = ui.uiSpecData!.trim();
+            const hexes = Array.from(
+              new Set((code.match(/#[0-9a-fA-F]{6}\b/g) ?? []).map((h: string) => h.toUpperCase()))
+            ).slice(0, 12);
+            const excerpt = code.length > 2_400 ? `${code.slice(0, 2_400)}\n// ...` : code;
+            return [
+              `### Existing Screen #${idx + 1}`,
+              hexes.length > 0 ? `Observed Hex Palette: ${hexes.join(", ")}` : "",
+              `Component & Styling Excerpt:\n${excerpt}`,
+            ]
+              .filter(Boolean)
+              .join("\n");
+          });
+          formData.append("existingDesignContext", contextBlocks.join("\n\n"));
+        }
+
         const generateUIPosition = {
           x: shape.x + shape.w + 50,
           y: shape.y,
-          w: Math.max(400, shape.w),
-          h: Math.max(300, shape.h),
+          w: Math.max(820, shape.w),
+          h: Math.max(540, shape.h),
         };
 
         targetGeneratedUIId = nanoid();
@@ -964,6 +1235,9 @@ export const useFrame = (shape: Shape | undefined) => {
             id: targetGeneratedUIId,
             uiSpecData: null,
             sourceFrameId: shape.id,
+            isStreaming: true,
+            streamCode: "",
+            streamStage: "triage",
           }),
         );
       } else if (shape.type === "generatedui") {
@@ -1000,6 +1274,9 @@ export const useFrame = (shape: Shape | undefined) => {
             id: targetGeneratedUIId,
             uiSpecData: null,
             sourceFrameId: shape.sourceFrameId || shape.id,
+            isStreaming: true,
+            streamCode: "",
+            streamStage: "triage",
           }),
         );
 
@@ -1019,8 +1296,19 @@ export const useFrame = (shape: Shape | undefined) => {
         formData.append("prompt", prompt);
       }
 
+      if (referenceImages && referenceImages.length > 0) {
+        for (const [idx, file] of referenceImages.slice(0, 4).entries()) {
+          const resizedRef = await resizeImageForAI(file, {
+            maxLongEdge: 1280,
+            preferredType: "image/webp",
+          });
+          const refExt = resizedRef.type === "image/webp" ? "webp" : "png";
+          formData.append("referenceImages", resizedRef, `ref-${idx + 1}.${refExt}`);
+        }
+      }
+
       const requestId = crypto.randomUUID();
-      const response = await fetch("/api/ai/generate", {
+      const response = await fetch("/api/ai/generate/stream", {
         method: "POST",
         headers: {
           "x-request-id": requestId,
@@ -1028,22 +1316,131 @@ export const useFrame = (shape: Shape | undefined) => {
         body: formData,
       });
 
-      const payload = (await response.json().catch(() => null)) as GenerateResponse | null;
-
-      if (response.status === 402 || payload?.error?.code === "INSUFFICIENT_CREDITS") {
-        toast.error("Out of AI credits — visit Billing to upgrade or top up.");
-      } else if (response.status === 422 || payload?.error?.code === "INPUT_EXCEEDS_CAP") {
-        toast.error(
-          payload?.error?.message ||
-            "Prompt/context exceeds this action's credit budget. Shorten your prompt and retry."
-        );
+      if (!response.ok || !response.body) {
+        const errPayload = (await response.json().catch(() => null)) as {
+          error?: { code?: string; message?: string };
+        } | null;
+        if (response.status === 402 || errPayload?.error?.code === "INSUFFICIENT_CREDITS") {
+          toast.error("Out of AI credits — visit Billing to upgrade or top up.");
+        } else if (response.status === 422 || errPayload?.error?.code === "INPUT_EXCEEDS_CAP") {
+          toast.error(
+            errPayload?.error?.message ||
+              "Prompt/context exceeds this action's credit budget. Shorten your prompt and retry."
+          );
+        }
+        throw new Error(errPayload?.error?.message || `API error: ${response.status}`);
       }
 
-      if (!response.ok || !payload || !payload.ok || !payload.code) {
+      // Consume real-time SSE stream and throttle Redux updates with requestAnimationFrame
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let liveCode = "";
+      let liveStage = "triage";
+      let liveModel: string | undefined;
+      let liveThought: string | undefined;
+      let rafId: number | null = null;
+      let finalPayload: GenerateResponse | null = null;
+      let streamError: { status?: number; code?: string; message?: string } | null = null;
+
+      const flushStreamPatch = () => {
+        rafId = null;
+        dispatch(
+          updateShape({
+            id: targetGeneratedUIId!,
+            patch: {
+              isStreaming: true,
+              streamCode: liveCode,
+              streamStage: liveStage,
+              streamModel: liveModel,
+              streamThought: liveThought,
+            },
+          }),
+        );
+      };
+
+      const scheduleFlush = () => {
+        if (rafId === null && typeof window !== "undefined") {
+          rafId = window.requestAnimationFrame(flushStreamPatch);
+        }
+      };
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          let sepIdx: number;
+          while ((sepIdx = buffer.indexOf("\n\n")) !== -1) {
+            const rawEvent = buffer.slice(0, sepIdx);
+            buffer = buffer.slice(sepIdx + 2);
+
+            let eventType = "message";
+            const dataLines: string[] = [];
+            for (const line of rawEvent.split("\n")) {
+              if (line.startsWith("event:")) {
+                eventType = line.slice(6).trim();
+              } else if (line.startsWith("data:")) {
+                dataLines.push(line.slice(5).trim());
+              }
+            }
+
+            if (dataLines.length === 0) continue;
+            let parsed: Record<string, unknown> | null = null;
+            try {
+              parsed = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
+            } catch {
+              continue;
+            }
+
+            if (eventType === "stage") {
+              if (typeof parsed.stage === "string") liveStage = parsed.stage;
+              if (typeof parsed.model === "string") liveModel = parsed.model;
+              if (typeof parsed.label === "string") liveThought = parsed.label;
+              scheduleFlush();
+            } else if (eventType === "thought") {
+              if (typeof parsed.text === "string") liveThought = parsed.text;
+              scheduleFlush();
+            } else if (eventType === "delta") {
+              if (parsed.reset === true) {
+                liveCode = "";
+              }
+              if (typeof parsed.text === "string" && parsed.text.length > 0) {
+                liveCode += parsed.text;
+              }
+              scheduleFlush();
+            } else if (eventType === "result") {
+              finalPayload = parsed as unknown as GenerateResponse;
+            } else if (eventType === "error") {
+              streamError = parsed as { status?: number; code?: string; message?: string };
+            }
+          }
+        }
+      } finally {
+        if (rafId !== null && typeof window !== "undefined") {
+          window.cancelAnimationFrame(rafId);
+        }
+      }
+
+      if (streamError) {
+        if (streamError.status === 402 || streamError.code === "INSUFFICIENT_CREDITS") {
+          toast.error("Out of AI credits — visit Billing to upgrade or top up.");
+        } else if (streamError.status === 422 || streamError.code === "INPUT_EXCEEDS_CAP") {
+          toast.error(
+            streamError.message ||
+              "Prompt/context exceeds this action's credit budget. Shorten your prompt and retry."
+          );
+        }
+        throw new Error(streamError.message || "Generation stream failed.");
+      }
+
+      const payload = finalPayload;
+      if (!payload || !payload.ok || !payload.code) {
         const errMessage =
           payload?.error?.message ||
           payload?.validation?.errors?.join(" · ") ||
-          `API error: ${response.status}`;
+          "Generation did not return valid UI code.";
         throw new Error(errMessage);
       }
 
@@ -1056,16 +1453,29 @@ export const useFrame = (shape: Shape | undefined) => {
           id: targetGeneratedUIId,
           patch: {
             uiSpecData: payload.code,
+            isStreaming: false,
+            streamCode: undefined,
+            streamStage: undefined,
+            streamModel: undefined,
+            streamThought: undefined,
           },
         }),
       );
 
       dispatch(commitHistory());
 
-      if (payload.credits && payload.credits.refunded > 0) {
-        toast.success(
-          `Reserved ${payload.credits.reserved} cr → Used ${payload.credits.billed} cr (+${payload.credits.refunded} refunded)`
-        );
+      if (payload.credits && payload.credits.enforced !== false) {
+        const leftText =
+          typeof payload.credits.balanceAfter === "number"
+            ? ` · ${payload.credits.balanceAfter.toLocaleString()} left`
+            : "";
+        if (payload.credits.refunded > 0) {
+          toast.success(
+            `Used ${payload.credits.billed} cr (${payload.credits.reserved} reserved, +${payload.credits.refunded} refunded${leftText})`
+          );
+        } else if (payload.credits.billed > 0) {
+          toast.success(`Used ${payload.credits.billed} cr${leftText}`);
+        }
       }
       return targetGeneratedUIId;
 
@@ -1077,6 +1487,11 @@ export const useFrame = (shape: Shape | undefined) => {
           updateShape({
             id: targetGeneratedUIId,
             patch: {
+              isStreaming: false,
+              streamCode: undefined,
+              streamStage: undefined,
+              streamModel: undefined,
+              streamThought: undefined,
               uiSpecData: `<div style="padding:32px;font-family:Inter,sans-serif;background:#0C0E18;color:#F2F1FA;border-radius:12px;">
                 <p style="font-size:13px;font-weight:600;color:#FCA5A5;margin-bottom:8px;">Generation failed</p>
                 <p style="font-size:12px;color:#C7C4D8;line-height:1.5;">${error instanceof Error ? error.message.replace(/</g, "&lt;") : "Unknown error"}</p>

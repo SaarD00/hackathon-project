@@ -1,4 +1,4 @@
-export type AIProviderMode = "gemini-dev" | "paid-hybrid";
+export type AIProviderMode = "gemini-dev" | "paid-hybrid" | "openai-luna";
 
 export type Complexity = "simple" | "standard" | "complex";
 
@@ -20,17 +20,25 @@ export interface StyleGuideContext {
   themeName?: string;
 }
 
+export type PipelineStreamEvent =
+  | { type: "stage"; stage: "triage" | "spec" | "building" | "validating" | "escalating"; model?: string; label?: string }
+  | { type: "delta"; text: string; reset?: boolean }
+  | { type: "thought"; text: string };
+
 export interface PipelineRequest {
   projectId?: string;
   prompt: string;
   image?: ImagePayload | null;
+  referenceImages?: ImagePayload[] | null;
   annotationsSummary?: string | null;
   currentCode?: string | null;
+  existingDesignContext?: string | null;
   previousInteractionId?: string | null;
   styleGuide?: StyleGuideContext | null;
   forceModel?: string | null;
   convexToken?: string | null;
   maxOutputTokens?: number | null;
+  onStreamEvent?: (event: PipelineStreamEvent) => void;
 }
 
 export interface TriageResult {
@@ -122,6 +130,9 @@ export interface GenerateResponse {
     reserved: number;
     billed: number;
     refunded: number;
+    balanceBefore?: number;
+    balanceAfter?: number;
+    enforced?: boolean;
   };
   telemetry?: GenerateResponseTelemetry;
   error?: {

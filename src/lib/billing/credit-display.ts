@@ -40,7 +40,8 @@ export function formatDisplayCredits(subCredits: number): string {
 
 /**
  * Formats integer sub-credits compactly for tight UI pills (e.g., navbar badge).
- * Examples: 40 cr -> "40", 600 cr -> "600", 1,000 cr -> "1k", 1,436 cr -> "1.4k".
+ * Keeps exact integers up to 9,999 so every single credit spend (e.g. 1,400 -> 1,396)
+ * is immediately visible, and abbreviates 10,000+ to 10k / 1.2m.
  */
 export function formatCompactDisplayCredits(subCredits: number): string {
   const display = toDisplayCredits(subCredits);
@@ -48,7 +49,7 @@ export function formatCompactDisplayCredits(subCredits: number): string {
   if (abs >= 1_000_000) {
     return `${(display / 1_000_000).toFixed(1).replace(/\.0$/, "")}m`;
   }
-  if (abs >= 1_000) {
+  if (abs >= 10_000) {
     return `${(display / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
   }
   return display.toLocaleString("en-US", { maximumFractionDigits: 0 });

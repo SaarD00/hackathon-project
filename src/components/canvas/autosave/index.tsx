@@ -28,14 +28,47 @@ const AutoSave = ({ compact = false }: { compact?: boolean }) => {
 
     const isReady = Boolean(projectId && user?.id)
 
-    // Strip undo/redo stacks (past, future, lastSavedShapes) before comparing or saving.
-    // Sending up to 50 full snapshots blows past Inngest's 256 KB event limit and Convex's 1 MB doc limit.
-    const buildSavePayload = useCallback(() => ({
-        shapes: shapesState.shapes,
-        tool: shapesState.tool,
-        selected: shapesState.selected,
-        frameCounter: shapesState.frameCounter,
-    }), [shapesState.shapes, shapesState.tool, shapesState.selected, shapesState.frameCounter])
+    // Strip undo/redo stacks and transient streaming fields before comparing or saving.
+    const buildSavePayload = useCallback(() => {
+        const rawEntities = (shapesState.shapes.entities ?? {}) as Record<string, Record<string, unknown> | undefined>
+        const cleanEntities: Record<string, Record<string, unknown>> = {}
+
+        for (const [id, entity] of Object.entries(rawEntities)) {
+            if (!entity) continue
+            if (entity.type === 'generatedui') {
+                const {
+                    isStreaming: _isStreaming,
+                    streamCode: _streamCode,
+                    streamStage: _streamStage,
+                    streamModel: _streamModel,
+                    streamThought: _streamThought,
+                    ...persisted
+                } = entity
+                void _isStreaming
+                void _streamCode
+                void _streamStage
+                void _streamModel
+                void _streamThought
+                cleanEntities[id] = persisted
+            } else {
+                cleanEntities[id] = entity
+            }
+        }
+
+        return {
+            shapes: {
+                ids: shapesState.shapes.ids,
+                entities: cleanEntities,
+            },
+            tool: shapesState.tool,
+            selected: shapesState.selected,
+            frameCounter: shapesState.frameCounter,
+        }
+    }, [shapesState.shapes, shapesState.tool, shapesState.selected, shapesState.frameCounter])
+
+    const hasStreamingShape = Object.values(
+        (shapesState.shapes.entities ?? {}) as Record<string, Record<string, unknown> | undefined>
+    ).some((entity) => entity?.type === 'generatedui' && Boolean(entity.isStreaming))
 
     const performSave = useCallback(async (isManual = false) => {
         if (!isReady || !projectId || !user?.id) return
@@ -53,7 +86,6 @@ const AutoSave = ({ compact = false }: { compact?: boolean }) => {
             debounceRef.current = null
         }
 
-        lastSavedRef.current = stateString
         if (abortRef.current) abortRef.current.abort()
         abortRef.current = new AbortController()
         setSaveStatus('saving')
@@ -74,6 +106,8 @@ const AutoSave = ({ compact = false }: { compact?: boolean }) => {
                 },
             }).unwrap()
 
+            // Only advance lastSavedRef after Convex actually confirms persistence
+            lastSavedRef.current = stateString
             setSaveStatus('saved')
             if (isManual) {
                 toast.success('Project saved', { id: 'manual-save' })
@@ -94,7 +128,7 @@ const AutoSave = ({ compact = false }: { compact?: boolean }) => {
     }, [isReady, projectId, user?.id, buildSavePayload, viewportState, autosaveProject])
 
     useEffect(() => {
-        if (!isReady) return
+        if (!isReady || hasStreamingShape) return
         const stateString = JSON.stringify({
             shapes: buildSavePayload(),
             viewport: viewportState,
@@ -111,7 +145,7 @@ const AutoSave = ({ compact = false }: { compact?: boolean }) => {
         return () => {
             if (debounceRef.current) clearTimeout(debounceRef.current)
         }
-    }, [isReady, buildSavePayload, viewportState, performSave])
+    }, [isReady, hasStreamingShape, buildSavePayload, viewportState, performSave])
 
     // Manual save shortcut: Ctrl+S / Cmd+S
     useEffect(() => {
