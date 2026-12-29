@@ -29,19 +29,38 @@ export default function BentoSections() {
 
   return (
     <>
-      {/* TRUSTED BY LOGO STRIP */}
+      {/* EXPORT STACK LOGO STRIP */}
       <section className="max-w-[1160px] mx-auto px-4 sm:px-6 pb-16 sm:pb-24 pt-2">
-        <div className="hairline-divider mb-10" aria-hidden="true" />
         <p className="text-center font-dp-code text-[11px] leading-[16px] tracking-[0.14em] uppercase text-[#7C7E8C] mb-7">
-          Powering product teams from seed to scale
+          Export directly into your stack
         </p>
         <div className="flex flex-wrap items-center justify-center gap-x-10 sm:gap-x-14 gap-y-5">
-          {/* Vercel */}
+          {/* React */}
           <div className="inline-flex items-center gap-2 text-white/45 hover:text-white/85 transition-colors duration-200 select-none">
-            <svg width="15" height="13" viewBox="0 0 76 65" fill="currentColor" aria-hidden="true">
-              <path d="M37.5274 0L75.0548 65H0L37.5274 0Z" />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+              <ellipse cx="12" cy="12" rx="10" ry="4.2" />
+              <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(60 12 12)" />
+              <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(120 12 12)" />
             </svg>
-            <span className="font-dp-headline text-[15px] tracking-[-0.02em] font-semibold">Vercel</span>
+            <span className="font-dp-headline text-[15px] tracking-[-0.02em] font-semibold">React</span>
+          </div>
+
+          {/* Next.js */}
+          <div className="inline-flex items-center gap-2 text-white/45 hover:text-white/85 transition-colors duration-200 select-none">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5" />
+              <path d="M9 15.5V8.5l7.5 9.5M15.5 8.5v4.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="font-dp-headline text-[15px] tracking-[-0.02em] font-semibold">Next.js</span>
+          </div>
+
+          {/* Tailwind */}
+          <div className="inline-flex items-center gap-2 text-white/45 hover:text-white/85 transition-colors duration-200 select-none">
+            <svg width="17" height="12" viewBox="0 0 24 15" fill="currentColor" aria-hidden="true">
+              <path d="M12 0C8.8 0 6.8 1.6 6 4.8c1.2-1.6 2.6-2.2 4.2-1.8.9.2 1.6.9 2.3 1.6C13.6 5.8 14.9 7.2 18 7.2c3.2 0 5.2-1.6 6-4.8-1.2 1.6-2.6 2.2-4.2 1.8-.9-.2-1.6-.9-2.3-1.6C16.4 1.4 15.1 0 12 0ZM6 7.2C2.8 7.2.8 8.8 0 12c1.2-1.6 2.6-2.2 4.2-1.8.9.2 1.6.9 2.3 1.6C7.6 13 8.9 14.4 12 14.4c3.2 0 5.2-1.6 6-4.8-1.2 1.6-2.6 2.2-4.2 1.8-.9-.2-1.6-.9-2.3-1.6C10.4 8.6 9.1 7.2 6 7.2Z" />
+            </svg>
+            <span className="font-dp-headline text-[15px] tracking-[-0.02em] font-semibold">Tailwind</span>
           </div>
 
           {/* Cursor */}
@@ -52,29 +71,12 @@ export default function BentoSections() {
             <span className="font-dp-headline text-[15px] tracking-[-0.02em] font-semibold">Cursor</span>
           </div>
 
-          {/* Linear */}
+          {/* Vercel */}
           <div className="inline-flex items-center gap-2 text-white/45 hover:text-white/85 transition-colors duration-200 select-none">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M5.5 14.5l9-9M8.5 18.5l10-10" />
+            <svg width="15" height="13" viewBox="0 0 76 65" fill="currentColor" aria-hidden="true">
+              <path d="M37.5274 0L75.0548 65H0L37.5274 0Z" />
             </svg>
-            <span className="font-dp-headline text-[15px] tracking-[-0.02em] font-semibold">Linear</span>
-          </div>
-
-          {/* Raycast */}
-          <div className="inline-flex items-center gap-2 text-white/45 hover:text-white/85 transition-colors duration-200 select-none">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
-              <path d="M6 18L18 6M11 5h8v8M5 13v6h6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span className="font-dp-headline text-[15px] tracking-[-0.02em] font-semibold">Raycast</span>
-          </div>
-
-          {/* Coinbase */}
-          <div className="inline-flex items-center gap-2 text-white/45 hover:text-white/85 transition-colors duration-200 select-none">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-              <path d="M16.5 8.5a6 6 0 1 0 0 7" strokeLinecap="round" />
-            </svg>
-            <span className="font-dp-headline text-[15px] tracking-[-0.02em] font-semibold">Coinbase</span>
+            <span className="font-dp-headline text-[15px] tracking-[-0.02em] font-semibold">Vercel</span>
           </div>
         </div>
       </section>
