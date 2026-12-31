@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import WorkflowSection from "./WorkflowSection";
 import TestimonialsSection from "./TestimonialsSection";
+import FaqSection from "./FaqSection";
 import WaitlistForm from "./WaitlistForm";
 import { isWaitlistMode } from "@/lib/release-mode";
 
@@ -310,6 +311,8 @@ export default function BentoSections() {
 
         <TestimonialsSection />
 
+        <FaqSection />
+
         {/* HORIZON FINAL CTA (2022 Linear-inspired light horizon) */}
         <section className="relative max-w-[1160px] mx-auto px-4 sm:px-6 pt-20 sm:pt-28 pb-20 sm:pb-24 text-center overflow-hidden">
           {/* Curved Horizon Glow */}
@@ -370,6 +373,9 @@ export default function BentoSections() {
             </a>
             <a href="#reviews" className="font-dp-label text-[13px] text-[#8E92A4] hover:text-white transition-colors">
               Reviews
+            </a>
+            <a href="#faq" className="font-dp-label text-[13px] text-[#8E92A4] hover:text-white transition-colors">
+              FAQ
             </a>
           </div>
         </footer>

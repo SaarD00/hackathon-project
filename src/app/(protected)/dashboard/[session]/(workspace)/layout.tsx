@@ -1,15 +1,27 @@
+import type { Metadata } from 'next'
 import Navbar from '@/components/navbar'
 import { SubscriptionEntitlementQuery } from '@/convex/query.config'
-import { combinedSlug } from '@/lib/utils'
-import { redirect } from 'next/navigation'
 import React from 'react'
 
+export const metadata: Metadata = {
+    title: 'Canvas Workspace',
+    robots: {
+        index: false,
+        follow: false,
+        nocache: true,
+        googleBot: {
+            index: false,
+            follow: false,
+            noimageindex: true,
+        },
+    },
+}
 
 type Props = {
     children: React.ReactNode
 }
 const Layout = async ({ children }: Props) => {
-    const { profileName, entitlement } = await SubscriptionEntitlementQuery()
+    const { entitlement } = await SubscriptionEntitlementQuery()
     if (!entitlement._valueJSON) {
         // redirect(`/dashboard/${combinedSlug(profileName!)}`)
     }

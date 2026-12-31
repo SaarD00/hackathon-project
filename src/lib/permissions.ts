@@ -8,6 +8,8 @@ export const isByPassRoutes = [
   "/waitlist",
   "/robots.txt",
   "/sitemap.xml",
+  "/llms.txt",
+  "/llms-full.txt",
   "/manifest.webmanifest",
   "/opengraph-image",
   "/twitter-image",
